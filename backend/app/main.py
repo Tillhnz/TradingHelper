@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from datetime import date
@@ -73,6 +73,13 @@ class PasswordChange(BaseModel):
 
 
 STARTED = time.time()  # für „läuft seit“: zeigt, ob der Server zwischendurch neu gestartet ist
+
+
+@app.get("/api/frame-policy", include_in_schema=False)
+def frame_policy():
+    """Für nginx: Welche Seiten dürfen TradeHelper einbetten? Leer = keine (X-Frame-Options DENY)."""
+    fa = (base_settings.frame_ancestors or "").strip()
+    return Response(status_code=204, headers={"X-TH-Frame-Ancestors": "'self' " + fa} if fa else {})
 
 
 @app.get("/api/health")

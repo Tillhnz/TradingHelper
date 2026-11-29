@@ -71,6 +71,10 @@ async function request(method, path, body) {
   }
   if (RESTARTING.has(res.status)) throw unreachable();
 
+  // Gleitende Anmeldung: Der Server schickt ab und zu ein frisches Token mit
+  const fresh = res.headers.get("X-Refresh-Token");
+  if (fresh && getToken()) setToken(fresh);
+
   if (res.status === 401 && !path.startsWith("/auth/")) {
     clearToken();
     onUnauthorized();
