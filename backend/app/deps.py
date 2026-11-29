@@ -9,8 +9,6 @@ from fastapi import Depends, Header, HTTPException, Request, Response
 from . import settings_store
 from .config import Settings
 from .config import settings as base_settings
-import time
-
 from .security import TOKEN_DAYS, create_token, read_token
 from .storage import Storage
 
