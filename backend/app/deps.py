@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import time
 
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request, Response
 
 from . import settings_store
 from .config import Settings
 from .config import settings as base_settings
-from .security import read_token
+import time
+
+from .security import TOKEN_DAYS, create_token, read_token
 from .storage import Storage
 
 _storage: Storage | None = None
@@ -31,7 +33,7 @@ def needs_2fa_setup(user: dict) -> bool:
     return bool(base_settings.require_2fa) and not user.get("totp_enabled")
 
 
-def current_user(request: Request, authorization: str | None = Header(default=None),
+def current_user(request: Request, response: Response, authorization: str | None = Header(default=None),
                  st: Storage = Depends(get_storage)) -> dict:
     unauthorized = HTTPException(401, "Nicht angemeldet")
     if not authorization or not authorization.lower().startswith("bearer "):
@@ -44,6 +46,10 @@ def current_user(request: Request, authorization: str | None = Header(default=No
         raise unauthorized
     if needs_2fa_setup(user) and not request.url.path.startswith(TWOFA_SETUP_PATHS):
         raise HTTPException(403, f"{TWOFA_REQUIRED}: Bitte zuerst die Zwei-Faktor-Anmeldung einrichten.")
+    # Gleitende Anmeldung: Wer TradeHelper benutzt, bleibt angemeldet. Ist das Token älter als einen Tag,
+    # bekommt der Browser ein frisches (X-Refresh-Token) – erst nach 30 Tagen ohne Nutzung ist eine neue Anmeldung nötig.
+    if data.get("exp", 0) - time.time() < (TOKEN_DAYS - 1) * 86400:
+        response.headers["X-Refresh-Token"] = create_token(user["id"], user["token_version"], base_settings.secret_key)
     return user
 
 

@@ -51,6 +51,7 @@ FIELDS: dict[str, tuple[str, str, bool]] = {
     "asset_order": ("symbols", "home", False),
     "require_2fa": ("bool", "security", False),
     "trusted_device_days": ("int:1:365", "security", False),
+    "frame_ancestors": ("origins", "security", False),
     "social_enabled": ("bool", "data", False),
     "reddit_client_id": ("str:100", "data", True),
     "reddit_client_secret": ("str:200", "data", True),
@@ -181,6 +182,15 @@ def coerce(key: str, raw):
         if not re.match(r"^https?://[^\s]+$", text) or len(text) > 300:
             raise SettingError("Adresse mit http:// oder https:// erwartet")
         return text.rstrip("/")
+    if base == "origins":
+        # Adressen, die TradeHelper in einem Rahmen (iframe) zeigen dürfen, z. B. Home Assistant
+        parts = [x.rstrip("/") for x in re.split(r"[\s,]+", text) if x]
+        for part in parts:
+            if not re.fullmatch(r"https?://[A-Za-z0-9.*-]+(:\d{1,5})?", part):
+                raise SettingError(f"„{part}“ ist keine Adresse wie https://ha.example.de")
+        if len(parts) > 10:
+            raise SettingError("Höchstens 10 Adressen")
+        return " ".join(parts)
     if base == "topic":
         if text and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", text):
             raise SettingError("Nur Buchstaben, Ziffern, - und _ (höchstens 64 Zeichen)")

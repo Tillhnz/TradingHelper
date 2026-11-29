@@ -77,6 +77,8 @@ class Settings:
     # Sicherheit
     require_2fa: bool = field(default_factory=lambda: _bool(_env("require_2fa", "true")))
     trusted_device_days: int = field(default_factory=lambda: int(_env("trusted_device_days", "30")))
+    # Adressen, die TradeHelper einbetten dürfen (z. B. Home Assistant), mit Leerzeichen getrennt; leer = niemand
+    frame_ancestors: str = field(default_factory=lambda: _env("frame_ancestors", ""))
     # Weitere Datenquellen (alle optional)
     social_enabled: bool = field(default_factory=lambda: _bool(_env("social_enabled", "true")))
     reddit_client_id: str = field(default_factory=lambda: _env("reddit_client_id", ""))
