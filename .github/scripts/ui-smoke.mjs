@@ -392,6 +392,12 @@ await page.screenshot({ path: "shots/analyse.png", fullPage: true });
   await page.keyboard.press("Escape");
 }
 
+// Entdecken: heiße Werte aus Reddit/StockTwits/Yahoo und Kurs-Scan
+await page.goto(`${base}/entdecken`);
+await page.locator(".disc-item").first().waitFor({ timeout: 90000 }).catch(() => {});
+console.log("entdecken", await page.locator(".disc-item").count(), (await page.locator(".disc-item").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300));
+await page.screenshot({ path: "shots/entdecken.png", fullPage: true });
+
 // Unternehmensdaten einer Aktie (SAP)
 console.log("fundamentals SAP", JSON.stringify(await api("/fundamentals/DE0007164600.GTX")).slice(0, 600));
 

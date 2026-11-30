@@ -62,7 +62,7 @@ FIELDS: dict[str, tuple[str, str, bool]] = {
     "model_weight_max": ("float:0:1", "model", False),
 }
 # Bausteine der Startseite (frei anordnen, Größe wählen; „chart“ darf mehrfach vorkommen)
-HOME_TYPES = ["greeting", "portfolio", "allocation", "today", "watchlist", "movers", "markets", "macro", "mood",
+HOME_TYPES = ["greeting", "portfolio", "allocation", "today", "watchlist", "movers", "markets", "macro", "mood", "discover",
               "model", "review", "news", "market_news", "alerts", "shadow", "setup", "chart"]
 HOME_SIZES = ["s", "m", "l", "xl"]
 HOME_DEFAULT = [("setup", "xl"), ("greeting", "xl"), ("portfolio", "l"), ("markets", "s"), ("today", "l"),

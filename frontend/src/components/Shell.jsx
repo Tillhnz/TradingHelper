@@ -14,6 +14,7 @@ const NAV = [
   { to: "/portfolio", label: "Portfolio", icon: "pie" },
   { to: "/watchlist", label: "Meine Werte", short: "Werte", icon: "star" },
   { to: "/analyse", label: "Analyse", icon: "gauge" },
+  { to: "/entdecken", label: "Entdecken", icon: "zap", mobile: false },
   { to: "/markt", label: "Markt", icon: "globe", mobile: false },
   { to: "/modell", label: "Modell", icon: "brain", mobile: false },
   { group: "Werkzeuge" },

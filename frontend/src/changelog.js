@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    version: "2.4.0",
+    date: "30.11.2026",
+    title: "Entdecken: was gerade heiß ist",
+    items: [
+      "Neue Seite „Entdecken“ (unter „Mehr“) und Baustein „Im Trend“ für die Startseite: Werte, über die gerade viel geredet wird (Reddit, StockTwits, Yahoo Finance) oder die im Kurs auffallen (neues 52-Wochen-Hoch, starke Bewegung, ungewöhnlich hohes Volumen).",
+      "Zu jedem Wert: warum er auftaucht, die neueste Schlagzeile, unsere Einschätzung – und ein ehrlicher Hinweis, wenn es spekulativ wird (Kurs unter 5, extreme Schwankung, viel Gerede ohne Kursbewegung).",
+      "Mit „Beobachten“ landet ein Wert direkt in deiner Liste. Die Liste wird stündlich neu gesammelt.",
+    ],
+  },
+  {
     version: "2.3.4",
     date: "30.11.2026",
     title: "Markt-Seite kompakter",
