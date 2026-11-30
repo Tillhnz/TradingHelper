@@ -13,6 +13,7 @@ Ergebnis je Stunde im Speicher; ein Abruf wartet höchstens ein paar Sekunden.""
 
 from __future__ import annotations
 
+import html
 import logging
 import math
 import threading
@@ -30,7 +31,10 @@ log = logging.getLogger(__name__)
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (TradeHelper; self-hosted)"}
 TTL = 60 * 60
-KEY = "discover:v1"
+KEY = "discover:v2"
+# breite Index-ETFs sind kein „Geheimtipp“ – Gerede darüber ist Marktstimmung, kein Kandidat
+INDEX_ETFS = {"SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "IVV", "TQQQ", "SQQQ", "SPXL", "SPXS", "UVXY", "VXX", "EEM", "EWG",
+              "IWDA.AS", "GLD", "SLV", "TLT", "HYG"}
 MAX_CANDIDATES = 14
 
 # Kurs-Scan: große, liquide Werte (zusätzlich zum Lern-Universum)
@@ -124,7 +128,7 @@ def _reasons(c: dict) -> list[str]:
     if a:
         grow = (a["mentions"] / a["mentions_before"] - 1) if a["mentions_before"] else None
         txt = f"Reddit: {a['mentions']} Erwähnungen in 24 h"
-        if grow is not None and grow > 0.3:
+        if grow is not None and grow > 0.3 and a["mentions_before"] >= 5:
             txt += f" ({_pct(grow)} zum Vortag)"
         out.append(txt)
     if c.get("stocktwits"):
@@ -150,7 +154,7 @@ def _risks(c: dict) -> list[str]:
         out.append(f"extreme Schwankung (~{p['vola'] * 100:.0f} % im Jahr)")
     if p.get("ret20") is not None and p["ret20"] > 0.5:
         out.append("schon stark gelaufen – Rücksetzer möglich")
-    buzz_only = (c.get("reddit") or c.get("stocktwits")) and not p.get("new_high") and (p.get("ret20") or 0) < 0.05
+    buzz_only = (c.get("reddit") or c.get("stocktwits")) and not p.get("new_high") and abs(p.get("ret20") or 0) < 0.05
     if buzz_only:
         out.append("viel Gerede, aber (noch) keine Bewegung im Kurs")
     return out
@@ -161,7 +165,7 @@ def _score(c: dict) -> float:
     a = c.get("reddit")
     if a:
         s += min(3.0, math.log1p(a["mentions"]) / 2)
-        if a["mentions_before"]:
+        if a["mentions_before"] >= 5:
             s += max(0.0, min(2.0, a["mentions"] / a["mentions_before"] - 1))
     if c.get("stocktwits"):
         s += 2.0 - c["stocktwits"] / 20
@@ -241,17 +245,27 @@ def compute() -> dict:
             if px:
                 cands[sym]["px"] = px
     # ohne Kurse (unbekanntes Kürzel) fällt ein Kandidat raus
-    pool_list = [c for c in cands.values() if c.get("px")]
+    pool_list = [c for c in cands.values() if c.get("px") and c["symbol"] not in INDEX_ETFS]
     for c in pool_list:
         c["score"] = _score(c)
-    top = sorted(pool_list, key=lambda c: -c["score"])[:MAX_CANDIDATES]
+    ranked = sorted(pool_list, key=lambda c: -c["score"])
 
     profile = analysis.Profile("medium")
     with ThreadPoolExecutor(max_workers=4) as pool:
-        infos = list(pool.map(lambda c: market.cached_info(c["symbol"]) or {}, top))
-        for c, info in zip(top, infos, strict=False):
-            c["name"] = info.get("name") or c.get("name") or c["symbol"]
+        head = ranked[: MAX_CANDIDATES * 2]
+        infos = list(pool.map(lambda c: market.cached_info(c["symbol"]) or {}, head))
+        for c, info in zip(head, infos, strict=False):
+            c["name"] = html.unescape(str(info.get("name") or c.get("name") or c["symbol"]))
             c["currency"] = info.get("currency")
+        # gleiche Firma, mehrere Aktiengattungen (GOOG/GOOGL): nur die stärkere zeigen
+        seen, top = set(), []
+        for c in head:
+            key = c["name"].lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            top.append(c)
+        top = top[:MAX_CANDIDATES]
         verdicts = list(pool.map(lambda c: _verdict(c["symbol"], profile), top))
         heads = list(pool.map(lambda c: _headline(c.get("name"), c["symbol"]), top[:10]))
     items = []

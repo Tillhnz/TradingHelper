@@ -489,6 +489,37 @@ function ChartW({ config }) {
   );
 }
 
+// ---------- Im Trend ----------
+function DiscoverW({ size }) {
+  const q = useCachedGet("/discover?budget=1", { pollWhile: (d) => d?.pending || d?.refreshing, every: 4000, maxPolls: 20 });
+  const items = (q.data?.items || []).filter((i) => !i.watched).slice(0, size === "s" ? 3 : size === "m" ? 5 : 8);
+  return (
+    <Card title="Im Trend" icon="zap" link="/entdecken" linkLabel="Alle">
+      {!q.data || (q.data.pending && !items.length) ? <Loading text="Sammle, worüber gerade alle reden …" />
+        : !items.length ? <p className="wempty">Gerade nichts Neues – alles Auffällige steht schon in deiner Liste.</p>
+        : (
+          <ul className="mini-list">
+            {items.map((i) => {
+              const v = i.verdict && ACTION_UI[i.verdict.action];
+              return (
+                <li key={i.symbol}>
+                  <Link to={`/chart/${encodeURIComponent(i.symbol)}`} className="two">
+                    <span className="nm">{i.name}</span>
+                    <span className="sub">{i.reasons[0]}{i.risks.length ? " · ⚠ spekulativ" : ""}</span>
+                  </Link>
+                  <span className="rt">
+                    {i.ret20 != null && <span className={`small ${tone(i.ret20)}`}>{pct(i.ret20 * 100, 0)}</span>}
+                    {v && <span className={`small tone-text-${v.tone}`} style={{ display: "block" }}>{v.short}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </Card>
+  );
+}
+
 export const WIDGETS = {
   greeting: { label: "Begrüßung & Lage", icon: "sparkles", text: "Was heute wichtig ist, in einem Satz", sizes: ["l", "xl"], C: GreetingW, bare: true },
   portfolio: { label: "Vermögen", icon: "wallet", text: "Gesamtwert aller Depots mit Verlauf", sizes: ["s", "m", "l", "xl"], C: PortfolioW },
@@ -499,6 +530,7 @@ export const WIDGETS = {
   markets: { label: "Märkte", icon: "globe", text: "DAX, S&P 500, Gold, Öl, Bitcoin …", sizes: ["s", "m", "l", "xl"], C: MarketsW },
   macro: { label: "Konjunktur", icon: "building", text: "Zinsen, Inflation, Stimmung, Arbeitsmarkt", sizes: ["s", "m", "l"], C: MacroW },
   mood: { label: "Stimmung", icon: "gauge", text: "Fear & Greed und soziale Netzwerke", sizes: ["s", "m"], C: MoodW },
+  discover: { label: "Im Trend", icon: "zap", text: "Worüber gerade alle reden – Kandidaten für deine Liste", sizes: ["s", "m", "l"], C: DiscoverW },
   model: { label: "Modell", icon: "brain", text: "Was das lernende Modell gerade sieht", sizes: ["m", "l", "xl"], C: ModelW },
   review: { label: "Rückblick", icon: "check", text: "Lag das System richtig? Halten oder Verkaufen?", sizes: ["s", "m", "l"], C: ReviewW },
   news: { label: "Nachrichten zu deinen Werten", icon: "news", text: "Neueste Meldungen mit Stimmung", sizes: ["m", "l", "xl"], C: NewsW },

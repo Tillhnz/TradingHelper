@@ -17,7 +17,7 @@ def fake(monkeypatch, tmp_path):
     rocket = np.r_[np.full(230, 10.0), np.linspace(10, 24, 30)]           # +68 % in 20 Tagen, neues Hoch
     vol = np.r_[np.full(255, 1000.0), np.full(5, 4000.0)]                  # Volumen 4×
     flat = np.full(260, 50.0)
-    penny = np.r_[np.full(250, 2.2), np.linspace(2.2, 2.0, 10)]
+    penny = np.r_[np.full(250, 2.2), np.linspace(2.2, 2.15, 10)]
     data = {"RKT": df(rocket, vol), "FLAT": df(flat), "MEME": df(penny)}
     monkeypatch.setattr(market, "get_history", lambda s, *a, **k: data[s] if s in data else (_ for _ in ()).throw(market.MarketDataError("x")))
     monkeypatch.setattr(market, "cached_info", lambda s: {"name": {"RKT": "Rocket Inc", "MEME": "Meme Corp"}.get(s, s), "currency": "USD"})
