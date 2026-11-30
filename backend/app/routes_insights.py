@@ -8,7 +8,7 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import analysis, brain, drivers, macro, market, marketstore, social
+from . import analysis, brain, discover, drivers, macro, market, marketstore, social
 from .config import Settings
 from .config import settings as base_settings
 from .deps import auth, get_storage, require_admin, user_cfg, user_storage
@@ -80,6 +80,14 @@ def social_view(symbol: str, st: Storage = Depends(user_storage)):
         _refresh_social(sym, st)
     return {"symbol": sym, "data": data, "refreshing": bool(stale and base_settings.social_enabled),
             "history": social.history(sym), "enabled": base_settings.social_enabled}
+
+
+@router.get("/api/discover")
+def discover_view(budget: float = 3.0, refresh: bool = False, st: Storage = Depends(user_storage)):
+    """Was ist gerade heiß? Kandidaten für die Watchlist mit Gründen, Einschätzung und Hype-Hinweisen."""
+    out = discover.get(budget=max(0.2, min(budget, 8)), force=refresh)
+    mine = {w["symbol"].upper() for w in st.watchlist()}
+    return {**out, "items": [{**i, "watched": i["symbol"].upper() in mine} for i in out.get("items", [])]}
 
 
 @router.get("/api/why/{symbol}")

@@ -163,6 +163,7 @@ def run_cycle(storage: Storage, base: Settings, state: dict) -> None:
         ("news", 480, lambda: warm_news(storage, base)),
         ("social", 1800, lambda: _social(storage, syms)),
         ("macro", 6 * 3600, _macro),
+        ("discover", 3600, _discover),
     ]
     for name, every, fn in jobs:
         if _STOP.is_set():
@@ -182,6 +183,12 @@ def _social(storage: Storage, syms: list[str]) -> int:
     from . import social
 
     return social.refresh(storage, syms)
+
+
+def _discover() -> int:
+    from . import discover
+
+    return discover.refresh()
 
 
 def _macro() -> int:
