@@ -1771,3 +1771,17 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .why-news { margin: 0.3rem 0 0; padding-left: 1rem; font-size: 0.88rem; }
 .why-news li { margin: 0.15rem 0; }
 .why-news a { color: inherit; }
+
+/* Markt-Seite: auf dem Handy eine kompakte Liste (Name · Verlauf · Kurs/Änderung) statt großer Kacheln */
+.mkt-page { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+@media (max-width: 640px) {
+  .mkt-page { display: flex; flex-direction: column; gap: 0; }
+  .mkt-page .mkt { display: grid; grid-template-columns: minmax(0, 1fr) 64px 6.2rem; grid-template-rows: auto auto;
+    column-gap: 0.75rem; align-items: center; background: none; border: 0; border-radius: 0; border-top: 1px solid var(--line);
+    padding: 0.5rem 0.1rem; }
+  .mkt-page .mkt:first-child { border-top: 0; }
+  .mkt-page .mkt .lbl { grid-column: 1; grid-row: 1 / span 2; font-size: 0.92rem; color: var(--chalk); }
+  .mkt-page .mkt .spark { grid-column: 2; grid-row: 1 / span 2; margin: 0; height: 22px; }
+  .mkt-page .mkt .val { grid-column: 3; grid-row: 1; text-align: right; }
+  .mkt-page .mkt .delta { grid-column: 3; grid-row: 2; text-align: right; }
+}
