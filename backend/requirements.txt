@@ -10,4 +10,4 @@ tzdata
 scikit-learn>=1.6
 cryptography>=44
 pypdf>=5.0
-segno>=1.6
+segno>=1.6.6
