@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: "2.3.4",
+    date: "30.11.2026",
+    title: "Markt-Seite kompakter",
+    items: [
+      "Auf dem Handy stehen die Märkte jetzt als kompakte Liste – Name, Verlauf, Kurs und Änderung in einer Zeile statt großer Kacheln.",
+      "Dazu steht, dass die kleine Linie die letzten 30 Handelstage zeigt (sie kann fallen, obwohl der Wert heute steigt).",
+    ],
+  },
+  {
     version: "2.3.3",
     date: "27.11.2026",
     title: "Großer Chart: Achse passt sich den Kursen an",

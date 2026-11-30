@@ -26,9 +26,9 @@ export default function Markt() {
       </div>
 
       <section className="panel">
-        <div className="panel-head"><h2>Märkte</h2></div>
+        <div className="panel-head"><h2>Märkte</h2><span className="muted small">Linie: letzte 30 Handelstage</span></div>
         {!mk.data ? <Loading /> : (
-          <div className="mkt-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))" }}>
+          <div className="mkt-grid mkt-page">
             {mk.data.items.map((m) => (
               <Link key={m.symbol} to={`/chart/${encodeURIComponent(m.symbol)}`} className="mkt" style={{ textDecoration: "none", color: "inherit" }}>
                 <span className="lbl">{m.label}</span>
