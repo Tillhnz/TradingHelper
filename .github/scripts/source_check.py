@@ -1,39 +1,35 @@
-"""Lang & Schwarz: welche Endpunkte liefern Kurs, Intraday und Historie?"""
+"""Ersatzquellen für gettex mit echten Daten: Tradegate (Kurs) und Lang & Schwarz (Suche, Verlauf, Historie).
+onvista wird dabei als gesperrt behandelt – genau der Fall, den der Ersatz abfangen soll."""
 
-import time
+import sys
+import tempfile
+from pathlib import Path
 
-import requests
+sys.path.insert(0, "backend")
+from app import gettex, marketstore  # noqa: E402
 
-UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      "Referer": "https://www.ls-tc.de/de/aktie/bayer-aktie"}
+marketstore.open_store(Path(tempfile.mkdtemp()) / "m.db")
 
 
-def probe(name, url, **params):
-    t = time.time()
+def blocked(*a, **k):
+    raise gettex.GettexError("onvista gesperrt (Test)", 403)
+
+
+for name in ("_ov_quote", "_ov_info", "_ov_history", "_ov_intraday", "_ov_search"):
+    setattr(gettex, name, blocked)
+
+bad = 0
+for isin in ["DE000BAY0017", "NL0000235190", "US67066G1040", "AU0000066086", "IE00B4L5Y983", "DE000MA9TDK7"]:
+    sym = gettex.to_symbol(isin)
     try:
-        r = requests.get(url, headers=UA, params=params, timeout=12)
-        print(f"{name:34s} {r.status_code} {time.time() - t:4.1f}s {len(r.text):7d}B {r.text[:420]!r}")
+        q = gettex.quote(sym)
+        i = gettex.info(sym)
+        h = gettex.history(sym, "1y", "1d")
+        d = gettex.history(sym, "1d", "5m")
+        print(f"{isin} {i['name'][:30]:30s} Kurs {q['price']} (Vortag {q['previous_close']}) · "
+              f"Historie {len(h)} Tage {h.index[0].date()}–{h.index[-1].date()} · heute {len(d)} Kerzen")
     except Exception as exc:  # noqa: BLE001
-        print(f"{name:34s} FEHLER {type(exc).__name__}: {exc}")
-
-
-B = "https://www.ls-tc.de/_rpc/json"
-for iid, nm in ((34373, "BAYER"), (None, "MS Faktor")):
-    if iid is None:
-        probe("search MS faktor", f"{B}/.lstc/instrument/search/main", q="DE000MA9TDK7", localeId=2)
-        probe("search vulcan", f"{B}/.lstc/instrument/search/main", q="AU0000066086", localeId=2)
-        continue
-    probe(f"{nm} intraday mini", f"{B}/instrument/chart/dataForInstrument", container="chart1", instrumentId=iid, marketId=1,
-          quotetype="mid", series="intraday", type="mini", localeId=2)
-    probe(f"{nm} intraday", f"{B}/instrument/chart/dataForInstrument", instrumentId=iid, marketId=1, quotetype="mid",
-          series="intraday", localeId=2)
-    probe(f"{nm} history", f"{B}/instrument/chart/dataForInstrument", instrumentId=iid, marketId=1, quotetype="mid",
-          series="history", localeId=2)
-    probe(f"{nm} history 1y", f"{B}/instrument/chart/dataForInstrument", container="chart4", instrumentId=iid, marketId=1,
-          quotetype="mid", series="history", type="large", localeId=2)
-    probe(f"{nm} history ohlc", f"{B}/instrument/chart/dataForInstrument", instrumentId=iid, marketId=1, quotetype="mid",
-          series="history", chartType="ohlc", localeId=2)
-    probe(f"{nm} quote push", "https://www.ls-tc.de/_rpc/json/.lstc/instrument/list/quotes", instrumentIds=iid, localeId=2)
-probe("tradegate history?", "https://www.tradegate.de/orderbuch.php", isin="DE000BAY0017")
-probe("onvista chart (www)", "https://www.onvista.de/api/v1/instruments/STOCK/ISIN:DE000BAY0017/snapshot")
-probe("finanzen.net? (skip)", "https://www.tradegate.de/refresh.php", isin="DE000BAY0017")
+        print(f"{isin} FEHLER {exc}")
+        bad += isin != "DE000MA9TDK7"  # Hebelzertifikate gibt es bei Tradegate/L&S nicht
+print("Suche 'Airbus':", [(r["name"], r["symbol"]) for r in gettex.search("Airbus", 3)])
+sys.exit(1 if bad else 0)

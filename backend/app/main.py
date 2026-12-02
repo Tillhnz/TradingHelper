@@ -72,6 +72,15 @@ class PasswordChange(BaseModel):
     new: str = Field(min_length=8, max_length=200)
 
 
+def _gettex_check() -> dict:
+    fb = gettex.FALLBACK_STATE
+    if fb.get("active"):
+        since = time.strftime("%d.%m. %H:%M", time.localtime(fb["since"])) if fb.get("since") else "?"
+        return {"label": "gettex-Kurse", "ok": False,
+                "text": f"onvista liefert seit {since} Uhr nicht ({fb.get('reason')}) – Kurse kommen ersatzweise von Tradegate und Lang & Schwarz."}
+    return {"label": "gettex-Kurse", "ok": True, "text": "über onvista"}
+
+
 STARTED = time.time()  # für „läuft seit“: zeigt, ob der Server zwischendurch neu gestartet ist
 
 
@@ -972,6 +981,7 @@ def admin_status(st: Storage = Depends(user_storage), settings: Settings = Depen
     checks = [
         {"label": "Server", "ok": True,
          "text": f"läuft seit {since} Uhr ({int(up // 3600)} Std. {int(up % 3600 // 60)} Min.) · Version {__version__}"},
+        _gettex_check(),
         {"label": "Benachrichtigungen (ntfy)", "ok": bool(settings.ntfy_topic),
          "text": f"{settings.ntfy_url}/{settings.ntfy_topic}" if settings.ntfy_topic else "kein Topic hinterlegt"},
         {"label": "Nachrichten", "ok": bool(news.sources(settings)),
