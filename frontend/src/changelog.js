@@ -3,6 +3,17 @@
 
 export const CHANGELOG = [
   {
+    version: "2.4.1",
+    date: "02.12.2026",
+    title: "Kurse auch ohne onvista",
+    items: [
+      "Liefert onvista keine gettex-Kurse (Drosselung oder Sperre), springen Ersatzquellen ein: aktueller Kurs mit Geld/Brief von Tradegate, Tagesverlauf und Kursgeschichte von Lang & Schwarz. Beide handeln dieselben Werte zu nahezu denselben Kursen.",
+      "Die Suche funktioniert dann ebenfalls über Lang & Schwarz.",
+      "Unter Administration steht, ob gerade die Ersatzquellen aktiv sind und seit wann.",
+      "Nicht abgedeckt: Hebelprodukte und Zertifikate, die nur auf gettex gehandelt werden.",
+    ],
+  },
+  {
     version: "2.4.0",
     date: "30.11.2026",
     title: "Entdecken: was gerade heiß ist",

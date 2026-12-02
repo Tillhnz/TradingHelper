@@ -111,7 +111,7 @@ def ls_id(isin: str) -> tuple[int, str]:
     if not found:
         raise FallbackError("Wert bei Lang & Schwarz nicht gefunden")
     iid = int(found.get("instrumentId") or found["id"])
-    name = str(found.get("displayname") or isin).title()
+    name = " ".join(str(found.get("displayname") or isin).split()).title()
     if store is not None:
         store.put(f"ls:id:{isin}", {"id": iid, "name": name})
     return iid, name

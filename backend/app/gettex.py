@@ -432,7 +432,7 @@ def search(query: str, limit: int = 8) -> list[dict]:
     def alt():
         out = []
         for x in fb.ls_search(query)[: limit]:
-            out.append({"symbol": to_symbol(x["isin"]), "name": str(x.get("displayname") or x["isin"]).title(),
+            out.append({"symbol": to_symbol(x["isin"]), "name": " ".join(str(x.get("displayname") or x["isin"]).split()).title(),
                         "ticker": None, "isin": x["isin"], "exchange": "gettex",
                         "type": "ETF/Fonds" if x.get("categorySymbol") in ("ETF", "FND") else "Aktie",
                         "currency": "EUR", "default": True})
