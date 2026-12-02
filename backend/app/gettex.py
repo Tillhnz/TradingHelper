@@ -149,7 +149,7 @@ def _ts(value) -> int | None:
         return None
 
 
-def info(symbol: str) -> dict:
+def _ov_info(symbol: str) -> dict:
     snap = snapshot(isin_of(symbol))
     q = gettex_quote(snap)
     inst = snap["instrument"]
@@ -163,7 +163,7 @@ def info(symbol: str) -> dict:
     }
 
 
-def quote(symbol: str) -> dict:
+def _ov_quote(symbol: str) -> dict:
     q = gettex_quote(snapshot(isin_of(symbol)))
     return {"price": q.get("last"), "previous_close": q.get("previousLast"), "open": q.get("open"),
             "high": q.get("high"), "low": q.get("low"), "volume": q.get("totalVolume"), "time": _ts(q.get("datetimeLast")),
@@ -202,7 +202,7 @@ def _trades(symbol: str, day: date | None) -> tuple[list, list, list]:
     return out
 
 
-def intraday(symbol: str, period: str = "1d", interval: str = "5m") -> pd.DataFrame:
+def _ov_intraday(symbol: str, period: str = "1d", interval: str = "5m") -> pd.DataFrame:
     """Minutenkerzen der letzten 1 oder 5 Handelstage aus den Einzelgeschäften."""
     days = INTRADAY_DAYS.get(period)
     rule = INTRADAY_RULES.get(interval)
@@ -241,9 +241,9 @@ def range_start(rng: str) -> date:
     return date.today() - timedelta(days=RANGE_DAYS.get(rng, 366))
 
 
-def history(symbol: str, period: str = "1y", interval: str = "1d") -> pd.DataFrame:
+def _ov_history(symbol: str, period: str = "1y", interval: str = "1d") -> pd.DataFrame:
     if interval in INTRADAY_RULES:
-        return intraday(symbol, period, interval)
+        return _ov_intraday(symbol, period, interval)
     if interval not in ("1d", "1wk"):
         raise GettexError("Unbekanntes Intervall.")
     snap = snapshot(isin_of(symbol))
@@ -295,7 +295,7 @@ def _with_today(df: pd.DataFrame, q: dict) -> pd.DataFrame:
     return out.sort_index()
 
 
-def search(query: str, limit: int = 8) -> list[dict]:
+def _ov_search(query: str, limit: int = 8) -> list[dict]:
     """Aktien und ETFs; ob ein Wert auf gettex gehandelt wird, zeigt sich erst beim Hinzufügen."""
     data = _get("/instruments/query", {"searchValue": query, "limit": limit * 2})
     out = []
@@ -308,3 +308,134 @@ def search(query: str, limit: int = 8) -> list[dict]:
         if len(out) >= limit:
             break
     return out
+
+
+# ---------------------------------------------------------------- Ersatz, wenn onvista nicht liefert
+# onvista drosselt oder sperrt manche Server ganz (429/403, Zeitüberschreitung). Dann kommen die Kurse von
+# Tradegate (aktueller Kurs) und Lang & Schwarz (Tagesverlauf, Historie) – lieber leicht andere Börse als gar nichts.
+# „Gibt es nicht“ (404) und „wird auf gettex nicht gehandelt“ bleiben echte Fehler.
+
+FALLBACK_STATE = {"active": False, "since": None, "reason": None, "last_ok": None}
+
+
+def _blocked(exc: Exception) -> bool:
+    return isinstance(exc, GettexError) and exc.status not in (404, None)
+
+
+def _note_fallback(exc: Exception) -> None:
+    if not FALLBACK_STATE["active"]:
+        FALLBACK_STATE.update(active=True, since=time.time(), reason=str(exc))
+
+
+def _note_ok() -> None:
+    FALLBACK_STATE.update(active=False, reason=None, last_ok=time.time())
+
+
+def _onvista_paused() -> bool:
+    return time.time() < _STATE["cool_until"]
+
+
+def _try(primary, fallback):
+    """Erst onvista; ist onvista gerade in der Pause oder antwortet es nicht, sofort die Ersatzquelle."""
+    from .quotes_fallback import FallbackError
+
+    if not _onvista_paused():
+        try:
+            out = primary()
+            _note_ok()
+            return out
+        except GettexError as exc:
+            if not _blocked(exc):
+                raise
+            _note_fallback(exc)
+            err = exc
+    else:
+        err = GettexError("onvista pausiert", 429)
+        _note_fallback(err)
+    try:
+        return fallback()
+    except FallbackError as exc2:
+        raise GettexError(f"{err} – Ersatzquellen: {exc2}", 503) from exc2
+
+
+def quote(symbol: str) -> dict:
+    from . import quotes_fallback as fb
+
+    def alt():
+        q = fb.tradegate_quote(isin_of(symbol))
+        return {"price": q["price"], "previous_close": q["previous_close"], "open": None, "high": q["high"],
+                "low": q["low"], "volume": q["volume"], "time": q["time"], "realtime": True, "bid": q["bid"],
+                "ask": q["ask"], "bid_time": q["time"], "source": "Tradegate"}
+
+    return _try(lambda: _ov_quote(symbol), alt)
+
+
+def info(symbol: str) -> dict:
+    from . import quotes_fallback as fb
+
+    def alt():
+        isin = isin_of(symbol)
+        try:
+            _, name = fb.ls_id(isin)
+        except fb.FallbackError:
+            name = isin
+        return {"symbol": symbol.upper(), "name": name, "ticker": None, "isin": isin, "exchange": "gettex",
+                "currency": "EUR", "type": "Aktie", "delay_min": 0,
+                "quote_source": "Tradegate / Lang & Schwarz (Ersatz – onvista liefert gerade nicht)", "as_of": int(time.time())}
+
+    return _try(lambda: _ov_info(symbol), alt)
+
+
+def intraday(symbol: str, period: str = "1d", interval: str = "5m") -> pd.DataFrame:
+    from . import quotes_fallback as fb
+
+    def alt():
+        rule = INTRADAY_RULES.get(interval)
+        if not rule:
+            raise GettexError("Unbekanntes Intervall.")
+        t = fb.ls_intraday(isin_of(symbol))  # Ersatz kennt nur den laufenden Handelstag
+        ohlc = t["price"].resample(rule).ohlc()
+        ohlc["volume"] = 0.0
+        return ohlc.dropna(subset=["close"])
+
+    return _try(lambda: _ov_intraday(symbol, period, interval), alt)
+
+
+def history(symbol: str, period: str = "1y", interval: str = "1d") -> pd.DataFrame:
+    from . import quotes_fallback as fb
+
+    if interval in INTRADAY_RULES:
+        return intraday(symbol, period, interval)
+
+    def alt():
+        isin = isin_of(symbol)
+        df = fb.ls_history(isin)
+        try:  # heutigen Kurs von Tradegate anhängen
+            q = fb.tradegate_quote(isin)
+            df = _with_today(df, {"datetimeLast": pd.Timestamp(q["time"], unit="s", tz="UTC").isoformat(),
+                                  "last": q["price"], "high": q["high"], "low": q["low"], "open": None, "totalVolume": 0})
+        except fb.FallbackError:
+            pass
+        _, start = _range_for(period)
+        df = df[df.index >= pd.Timestamp(start, tz="Europe/Berlin")]
+        if interval == "1wk":
+            df = df.resample("W-FRI").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+            df = df.dropna(subset=["close"])
+        return df
+
+    return _try(lambda: _ov_history(symbol, period, interval), alt)
+
+
+def search(query: str, limit: int = 8) -> list[dict]:
+    from . import quotes_fallback as fb
+
+    def alt():
+        out = []
+        for x in fb.ls_search(query)[: limit]:
+            out.append({"symbol": to_symbol(x["isin"]), "name": " ".join(str(x.get("displayname") or x["isin"]).split()).title(),
+                        "ticker": None, "isin": x["isin"], "exchange": "gettex",
+                        "type": "ETF/Fonds" if x.get("categorySymbol") in ("ETF", "FND") else "Aktie",
+                        "currency": "EUR", "default": True})
+        return out
+
+    return _try(lambda: _ov_search(query, limit), alt)
