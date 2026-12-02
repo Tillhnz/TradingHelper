@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: "2.4.2",
+    date: "02.12.2026",
+    title: "Lernlauf stürzt nicht mehr ab",
+    items: [
+      "Behoben: „AttributeError: 'str' object has no attribute 'get'“ nach dem Training. Beim Nachrechnen alter Journal-Einträge wurden die gespeicherten Merkmale nicht richtig gelesen.",
+      "Hakt die Auswertung des Journals, gelten die frisch gelernten Modelle trotzdem – der Fehler erscheint nur als Hinweis.",
+    ],
+  },
+  {
     version: "2.4.1",
     date: "02.12.2026",
     title: "Kurse auch ohne onvista",

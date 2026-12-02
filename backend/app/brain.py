@@ -748,8 +748,14 @@ def _correct(action: str | None, cls: int) -> bool | None:
 def _lesson(d: dict, cls: int, ok: bool) -> str:
     if ok:
         return ""
-    feats = d.get("features") or {}
-    drivers = feats.get("drivers") or []
+    feats = d.get("features")
+    if isinstance(feats, str):
+        try:
+            feats = json.loads(feats)
+        except ValueError:
+            feats = None
+    feats = feats if isinstance(feats, dict) else {}
+    drivers = [x for x in (feats.get("drivers") or []) if isinstance(x, dict) and "delta" in x]
     rule_ok = _correct(d.get("rule_action"), cls)
     model_ok = _correct(d.get("model_action"), cls)
     parts = []
@@ -850,7 +856,11 @@ def daily(storage, base) -> dict:
     from . import news, settings_store, snapshot
 
     store = marketstore.get_store()
-    evaluated = evaluate_journal(storage)
+    try:
+        evaluated = evaluate_journal(storage)
+    except Exception as exc:  # noqa: BLE001 – Journal-Nachrechnung darf das Lernen nicht kippen
+        log.warning("Journal nachrechnen: %s", exc)
+        evaluated = 0
     symbols = [s for s in storage.all_tracked_symbols()]
     cfg = settings_store.for_user(storage, base)
     made = 0
@@ -922,12 +932,18 @@ def run_training(storage, base, horizons: list[str] | None = None) -> dict:
                 results[h] = {"error": str(exc)}
         failed = {h: r["error"] for h, r in results.items() if isinstance(r, dict) and r.get("error")}
         _set_status(step="Vorhersagen und Journal", progress=0.97)
-        results["daily"] = daily(storage, base)
-        err = "; ".join(f"{HORIZON_LABEL.get(h, h)}: {e}" for h, e in failed.items()) or None
+        try:
+            results["daily"] = daily(storage, base)
+        except Exception as exc:  # noqa: BLE001 – Modelle sind gelernt, nur der Abendlauf hakte
+            log.exception("Abendlauf nach dem Training")
+            failed["daily"] = f"{type(exc).__name__}: {exc}"
+            results["daily"] = {}
+        err = "; ".join(f"{HORIZON_LABEL.get(h, 'Tagesauswertung' if h == 'daily' else h)}: {e}"
+                        for h, e in failed.items()) or None
         _set_status(running=False, finished=time.time(), step="fertig" if not err else "fertig mit Fehlern",
                     progress=1.0, error=err)
         _remember_run(results, err)
-        if failed and len(failed) == len([h for h in results if h != "daily"]):
+        if failed and len([h for h in failed if h != "daily"]) == len([h for h in results if h != "daily"]):
             raise RuntimeError(err)  # nichts gelernt: als Fehler melden, nicht als „ok“
         return results
     except Exception as exc:  # noqa: BLE001

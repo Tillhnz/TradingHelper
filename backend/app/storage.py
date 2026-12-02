@@ -915,8 +915,9 @@ class Storage:
 
     def open_decisions(self, before_day: str, limit: int = 5000) -> list[dict]:
         with self._conn() as c:
-            return [dict(r) for r in c.execute(
+            rows = [dict(r) for r in c.execute(
                 "SELECT * FROM decisions WHERE evaluated_at IS NULL AND day<=? ORDER BY day LIMIT ?", (before_day, limit))]
+        return _decode_features(rows)
 
     def evaluate_decision(self, decision_id: int, outcome: float, label: str, verdict: str, lesson: str) -> None:
         with self._conn() as c:
@@ -940,9 +941,16 @@ class Storage:
             args.append(horizon)
         with self._conn() as c:
             rows = [dict(r) for r in c.execute(q + " ORDER BY day DESC, symbol LIMIT ?", (*args, limit))]
-        for r in rows:
-            try:
-                r["features"] = json.loads(r["features"]) if r.get("features") else None
-            except ValueError:
-                r["features"] = None
-        return rows
+        return _decode_features(rows)
+
+
+def _decode_features(rows: list[dict]) -> list[dict]:
+    """Spalte „features“ ist JSON-Text – für alle Leser als dict liefern."""
+    for r in rows:
+        raw = r.get("features")
+        try:
+            val = json.loads(raw) if isinstance(raw, str) and raw else raw
+        except ValueError:
+            val = None
+        r["features"] = val if isinstance(val, dict) else None
+    return rows
