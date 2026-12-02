@@ -115,3 +115,25 @@ def test_fit_with_feature_only_recorded_recently():
     model = brain._fit(X, y, np.ones(len(idx)), brain.CONFIGS["ausgewogen"]["params"], days=pd.DatetimeIndex(idx), h=20)
     p = brain._proba(model, X.tail(50))
     assert p.shape == (50, 3)
+
+
+def test_open_decisions_decode_features_and_lesson_on_wrong_call(tmp_path, monkeypatch):
+    """Regression: open_decisions lieferte features als JSON-Text → „'str' object has no attribute 'get'“."""
+    st = Storage(tmp_path / "x.db")
+    idx = pd.bdate_range("2024-01-01", periods=200)
+    df = pd.DataFrame({"close": np.linspace(100, 50, 200)}, index=idx)  # stetig fallend
+    for col in ("open", "high", "low"):
+        df[col] = df["close"]
+    df["volume"] = 1000
+    monkeypatch.setattr(brain, "_history", lambda s: df)
+    st.save_decision({"symbol": "X", "day": str(idx[50].date()), "horizon": "medium", "price": 80.0,
+                      "rule_action": analysis.BUY, "model_action": analysis.BUY, "final_action": analysis.BUY,
+                      "features": {"news_sent": -0.4, "drivers": [{"group": "t", "text": "Kursverlauf", "delta": 0.2}]}})
+    rows = st.open_decisions(before_day="2099-01-01")
+    assert isinstance(rows[0]["features"], dict)
+    assert brain.evaluate_journal(st) == 1
+    d = st.decisions(evaluated=True)[0]
+    assert d["outcome_label"] == "down" and "Kursverlauf" in d["lesson"]
+    # alte/kaputte Einträge dürfen das Nachrechnen nicht abbrechen
+    assert brain._lesson({"features": '{"drivers": ["alt"]}'}, 0, False)
+    assert brain._lesson({"features": "kaputt"}, 0, False)
