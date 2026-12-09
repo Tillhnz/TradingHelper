@@ -97,6 +97,10 @@ const GROUPS = [
     fields: {
       require_2fa: { label: "Zwei-Faktor-Anmeldung für alle Pflicht", type: "bool" },
       trusted_device_days: { label: "Gemerkte Geräte gelten … Tage", type: "number" },
+      frame_ancestors: {
+        label: "In andere Seiten einbetten erlauben",
+        hint: "z. B. https://ha.example.de – mehrere mit Leerzeichen; leer = nirgends",
+      },
     },
   },
   {
