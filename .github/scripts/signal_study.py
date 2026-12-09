@@ -43,12 +43,12 @@ def load():
     return out
 
 
-def rows_for(sym, df):
+def rows_for(sym, df, step=1):
     d = ind.add_all(df)
     close = d["close"].to_numpy()
     hi20 = d["high"].rolling(20).max().to_numpy()
     out = []
-    for i in range(300, len(d) - 60):
+    for i in range(300, len(d) - 60, step):
         if d.index[i] < START:
             continue
         rec_by_h = {}
