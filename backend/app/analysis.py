@@ -26,18 +26,20 @@ HORIZONS: dict[str, dict] = {
     "short": {
         "label": "Kurzfristig",
         "weights": {"Trend": 0.5, "Golden Cross": 0.5, "Death Cross": 0.5, "RSI": 1.5, "MACD": 1.5, "Bollinger": 1.5,
-                    "Stochastik": 1.5, "ADX": 1.0, "Volumen": 1.5, "EMA 9/21": 1.5, "Momentum": 0, "Rücksetzer": 0},
+                    "Stochastik": 1.5, "ADX": 1.0, "Volumen": 1.5, "EMA 9/21": 1.5, "Momentum": 0, "Rücksetzer": 1.5,
+                    "Überdehnt": 1.0},
         "news": 0.40, "stop_atr": 1.5, "sr_lookback": 40, "period": "1y", "crv_gate": True,
     },
     "medium": {
         "label": "Mittelfristig",
-        "weights": {"EMA 9/21": 0.5, "Momentum": 0.75, "Rücksetzer": 0.5},
+        "weights": {"EMA 9/21": 0.5, "Momentum": 0.75, "Rücksetzer": 2.0, "Überdehnt": 1.0},
         "news": 0.30, "stop_atr": 2.5, "sr_lookback": 60, "period": "1y", "crv_gate": True,
     },
     "long": {
         "label": "Langfristig",
         "weights": {"Trend": 2.0, "Golden Cross": 1.5, "Death Cross": 1.5, "RSI": 0.5, "MACD": 0.5, "Bollinger": 0,
-                    "Stochastik": 0, "ADX": 0.5, "Volumen": 0, "EMA 9/21": 0, "Momentum": 1.5, "Rücksetzer": 1.0},
+                    "Stochastik": 0, "ADX": 0.5, "Volumen": 0, "EMA 9/21": 0, "Momentum": 1.5, "Rücksetzer": 2.0,
+                    "Überdehnt": 0.5},
         "news": 0.15, "stop_atr": 3.5, "sr_lookback": 250, "period": "2y", "crv_gate": False,
     },
 }
@@ -188,6 +190,9 @@ def analyze(symbol: str, df: pd.DataFrame, profile: Profile | None = None, with_
     high_52w = d["high"].tail(252).max()
     metrics["from_high_pct"] = _f((close / high_52w - 1) * 100) if high_52w else None
     metrics["high_52w"] = _f(high_52w)
+    high_20 = d["high"].tail(20).max()
+    metrics["from_high20_pct"] = _f((close / high_20 - 1) * 100) if high_20 else None
+    metrics["over_sma50_pct"] = _f((close / metrics["sma50"] - 1) * 100) if metrics["sma50"] else None
 
     a = Analysis(symbol.upper(), round(close, 4), _f((close / prev - 1) * 100), metrics, profile=p)
     a.support, a.resistance = support_resistance(d, p.h["sr_lookback"])
@@ -195,6 +200,9 @@ def analyze(symbol: str, df: pd.DataFrame, profile: Profile | None = None, with_
 
     # Trend (Kurs vs. gleitende Durchschnitte)
     s50, s200 = metrics["sma50"], metrics["sma200"]
+    # Intakter Aufwärtstrend: Dann ist kurzfristige Schwäche ein Rücksetzer (Einstiegschance), kein Warnsignal.
+    # Die Signalstudie mit echten Kursen zeigt: Im Aufwärtstrend brachten Käufe nach Rücksetzern mehr als Käufe am Hoch.
+    up = bool(s200 and s50 and close > s200 and s50 > s200)
     if s200:
         if close > s200 and (s50 or 0) > s200:
             sig.append(Signal("Trend", 2, "Kurs und SMA50 über SMA200 – intakter Aufwärtstrend"))
@@ -219,6 +227,8 @@ def analyze(symbol: str, df: pd.DataFrame, profile: Profile | None = None, with_
             sig.append(Signal("EMA 9/21", -2, "EMA 9 kreuzt EMA 21 nach unten (kurzfristiges Verkaufssignal)"))
         elif metrics["ema9"] > metrics["ema21"]:
             sig.append(Signal("EMA 9/21", 1, "EMA 9 über EMA 21 – kurzfristig aufwärts"))
+        elif up:
+            sig.append(Signal("EMA 9/21", 0, "EMA 9 unter EMA 21 – kurze Verschnaufpause im Aufwärtstrend"))
         else:
             sig.append(Signal("EMA 9/21", -1, "EMA 9 unter EMA 21 – kurzfristig abwärts"))
 
@@ -226,23 +236,32 @@ def analyze(symbol: str, df: pd.DataFrame, profile: Profile | None = None, with_
     r = metrics["rsi"]
     if r is not None:
         if r < 30:
-            sig.append(Signal("RSI", 1, f"RSI {r:.0f} – überverkauft, Rebound möglich"))
+            sig.append(Signal("RSI", 2 if up else 1, f"RSI {r:.0f} – überverkauft, Rebound möglich"))
         elif r > 70:
             sig.append(Signal("RSI", -1, f"RSI {r:.0f} – überkauft, Rücksetzer möglich"))
+        elif up and r < 45:
+            sig.append(Signal("RSI", 1, f"RSI {r:.0f} – abgekühlt im Aufwärtstrend, günstigerer Einstieg"))
         elif r >= 50:
             sig.append(Signal("RSI", 1, f"RSI {r:.0f} – positives Momentum"))
+        elif up:
+            sig.append(Signal("RSI", 0, f"RSI {r:.0f} – Momentum lässt nach, Trend aber intakt"))
         else:
             sig.append(Signal("RSI", -1, f"RSI {r:.0f} – schwaches Momentum"))
 
     # MACD
     if ind.crossed_above(d["macd"], d["signal"]):
         sig.append(Signal("MACD", 2, "MACD kreuzt Signallinie nach oben (Kaufsignal)"))
+    elif ind.crossed_below(d["macd"], d["signal"]) and up:
+        sig.append(Signal("MACD", 0, "MACD kreuzt Signallinie nach unten – im Aufwärtstrend meist nur ein Rücksetzer"))
     elif ind.crossed_below(d["macd"], d["signal"]):
         sig.append(Signal("MACD", -2, "MACD kreuzt Signallinie nach unten (Verkaufssignal)"))
     elif metrics["hist"] is not None:
         rising = d["hist"].iloc[-1] > d["hist"].iloc[-2]
         if metrics["hist"] > 0:
             sig.append(Signal("MACD", 1, "MACD über Signallinie" + (", Histogramm steigt" if rising else "")))
+        elif up:
+            sig.append(Signal("MACD", 1 if rising else 0, "MACD unter Signallinie im Aufwärtstrend"
+                              + (" – dreht schon wieder nach oben" if rising else " – Rücksetzer läuft noch")))
         else:
             sig.append(Signal("MACD", -1, "MACD unter Signallinie" + (", Histogramm fällt" if not rising else "")))
 
@@ -250,7 +269,7 @@ def analyze(symbol: str, df: pd.DataFrame, profile: Profile | None = None, with_
     pb = metrics["bb_pctb"]
     if pb is not None:
         if pb < 0:
-            sig.append(Signal("Bollinger", 1, "Kurs unter dem unteren Band – Übertreibung nach unten"))
+            sig.append(Signal("Bollinger", 2 if up else 1, "Kurs unter dem unteren Band – Übertreibung nach unten"))
         elif pb > 1:
             sig.append(Signal("Bollinger", -1, "Kurs über dem oberen Band – Übertreibung nach oben"))
 
@@ -289,13 +308,31 @@ def analyze(symbol: str, df: pd.DataFrame, profile: Profile | None = None, with_
         else:
             sig.append(Signal("Momentum", -1, f"Schwaches {span}-Monats-Momentum ({ref:+.0f} %)"))
 
-    # Rücksetzer im Aufwärtstrend = Nachkaufchance; tiefer Fall bei gebrochenem Trend = Warnung
-    fh = metrics["from_high_pct"]
-    if fh is not None and s200:
-        if close > s200 and -25 <= fh <= -8:
-            sig.append(Signal("Rücksetzer", 1, f"{abs(fh):.0f} % unter dem 52-Wochen-Hoch bei intaktem Trend – Nachkaufchance"))
-        elif close < s200 and fh < -30:
+    # Rücksetzer im Aufwärtstrend = Einstiegschance; tiefer Fall bei gebrochenem Trend = Warnung
+    fh, fh20 = metrics["from_high_pct"], metrics["from_high20_pct"]
+    if p.horizon == "long":
+        dip, lo_, hi_ = fh, -30, -8  # langfristig zählt der Abstand zum Jahreshoch
+        ref_txt = "52-Wochen-Hoch"
+    else:
+        dip, lo_, hi_ = fh20, -20, -4  # kurz/mittel: der Abstand zum Hoch der letzten vier Wochen
+        ref_txt = "Hoch der letzten 4 Wochen"
+    if dip is not None and s200:
+        if up and lo_ <= dip <= hi_:
+            deep = dip <= (hi_ + lo_) / 2 + 4
+            sig.append(Signal("Rücksetzer", 2 if deep else 1,
+                              f"{abs(dip):.0f} % unter dem {ref_txt} bei intaktem Aufwärtstrend – Einstiegschance"))
+        elif up and dip > -3 and p.horizon != "long":
+            sig.append(Signal("Rücksetzer", -2, f"Kurs nahe am {ref_txt} – ein Rücksetzer bietet meist den besseren Einstieg"))
+        elif close < s200 and fh is not None and fh < -30:
             sig.append(Signal("Rücksetzer", -1, f"{abs(fh):.0f} % unter dem 52-Wochen-Hoch, Trend gebrochen"))
+
+    # Überdehnung: weit über der 50-Tage-Linie gelaufen
+    o50, ap = metrics["over_sma50_pct"], metrics["atr_pct"]
+    if o50 is not None and ap:
+        lim = max(10.0, 5 * ap)
+        if o50 > lim:
+            sig.append(Signal("Überdehnt", -2 if o50 > 1.6 * lim else -1,
+                              f"{o50:.0f} % über der 50-Tage-Linie – weit gelaufen, Rücksetzer abwarten"))
 
     # Gewichtung nach Horizont; Signale mit Gewicht 0 spielen keine Rolle und werden nicht gezeigt
     weights = p.h["weights"]

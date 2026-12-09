@@ -3,6 +3,18 @@
 
 export const CHANGELOG = [
   {
+    version: "2.5.0",
+    date: "09.12.2026",
+    title: "Kaufsignale bei Rücksetzern statt am Hoch",
+    items: [
+      "Geprüft mit echten Kursen von 42 Aktien und ETFs seit 2019: Bisher lagen rund 70 % der Kaufsignale (kurz- und mittelfristig) nahe am Hoch der letzten vier Wochen, und sie brachten danach weniger als ein beliebiger Kauftag.",
+      "Neu: Im intakten Aufwärtstrend gilt ein Rücksetzer (4–20 % unter dem 4-Wochen-Hoch, abgekühlter RSI) als Einstiegschance. Kurze Schwäche bei EMA, RSI oder MACD zählt dort nicht mehr als Verkaufsgrund.",
+      "Nahe am Hoch und weit über der 50-Tage-Linie rät TradeHelper eher zum Abwarten.",
+      "Ergebnis im selben Test: Kaufsignale brachten mittelfristig im Schnitt +1,7 % in 20 Handelstagen statt +0,9 %, kurzfristig +0,65 % statt +0,3 % in 5 Tagen. Rund zwei Drittel der Kaufsignale liegen jetzt in Rücksetzern.",
+      "Im Abwärtstrend bleibt alles vorsichtig: Ein fallender Kurs unter der 200-Tage-Linie ist kein Schnäppchen.",
+    ],
+  },
+  {
     version: "2.4.2",
     date: "02.12.2026",
     title: "Lernlauf stürzt nicht mehr ab",
