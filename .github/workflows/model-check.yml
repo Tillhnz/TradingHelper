@@ -8,6 +8,9 @@ on:
     branches: [tradehelper-2]
     paths: ["backend/app/brain.py", "backend/app/macro.py", "backend/app/social.py", "backend/app/market.py", ".github/scripts/model_check.py", ".github/workflows/model-check.yml", "backend/app/discover.py", ".github/scripts/discover_check.py", ".github/scripts/source_check.py", "backend/app/gettex.py", "backend/app/quotes_fallback.py", "backend/app/analysis.py", ".github/scripts/signal_study.py"]
 
+permissions:
+  contents: write
+
 jobs:
   train:
     runs-on: ubuntu-latest
@@ -64,8 +67,10 @@ jobs:
         run: python .github/scripts/signal_study.py
         env:
           STUDY_DUMP: kurse.csv
-      - uses: actions/upload-artifact@v4
-        with:
-          name: studie-kurse
-          path: kurse.csv
-          retention-days: 3
+      - name: Kurse auf Hilfsbranch studie-daten legen (nur Arbeitsbranches)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir d && gzip -c kurse.csv > d/kurse.csv.gz && cd d
+          git init -q -b studie-daten && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Kurse ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" studie-daten
