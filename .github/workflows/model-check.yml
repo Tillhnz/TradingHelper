@@ -62,3 +62,10 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Wo liegen die Kaufsignale – und was brachten sie?
         run: python .github/scripts/signal_study.py
+        env:
+          STUDY_DUMP: kurse.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studie-kurse
+          path: kurse.csv
+          retention-days: 3

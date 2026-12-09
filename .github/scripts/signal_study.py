@@ -79,6 +79,8 @@ def stats(x: pd.DataFrame, h: str) -> dict:
 def main():
     data = load()
     print("Werte:", len(data))
+    if os.environ.get("STUDY_DUMP"):
+        pd.concat(data, names=["sym", "date"]).to_csv(os.environ["STUDY_DUMP"])
     rows = []
     for s, df in data.items():
         rows += rows_for(s, df)
