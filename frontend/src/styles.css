@@ -955,7 +955,10 @@ h1 { font-size: 2.4rem; }
 .asset-dot.sell { background: var(--signal); box-shadow: 0 0 0 3px rgba(var(--neg-rgb), 0.18); }
 .asset-main { display: flex; flex-direction: column; min-width: 0; gap: 0.15rem; }
 .asset-name { font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.asset-meta { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asset-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; font-size: 0.8rem; color: var(--mute); min-width: 0; }
+/* Nichts abschneiden: Kennzeichen umbrechen in eine zweite Zeile statt halb zu verschwinden */
+.asset-meta > * { flex-shrink: 0; }
+.asset-meta .asset-ticker { flex-shrink: 1; min-width: 0; max-width: 7.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .asset-tag { font-weight: 600; }
 .asset-tag.buy { color: var(--celeste); }
 .asset-tag.hold { color: var(--amber); }
@@ -982,7 +985,9 @@ h1 { font-size: 2.4rem; }
 .toggle-link { background: none; border: 0; padding: 0; color: var(--celeste); font: inherit; font-size: 0.9rem; cursor: pointer; }
 @media (max-width: 700px) {
   .page-head > div > p.muted { display: none; }
-  .asset-link { padding: 0.75rem 0.7rem 0.75rem 0.8rem; gap: 0.6rem; }
+  .asset-link { padding: 0.75rem 0.7rem 0.75rem 0.8rem; gap: 0.5rem; }
+  .asset-nums .small { font-size: 0.78rem; }
+  .asset-meta .bo-chip, .asset-meta .model-chip { padding: 0.02rem 0.35rem; }
   .asset-hint { padding-left: calc(0.8rem + 9px + 0.6rem); }
   .asset-go { display: none; }
 }

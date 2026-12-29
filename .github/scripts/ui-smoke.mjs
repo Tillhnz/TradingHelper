@@ -213,6 +213,27 @@ await mobile.screenshot({ path: "shots/mobile-watchlist.png", fullPage: true });
 await mobile.goto(`${base}/`);
 await mobile.waitForTimeout(12000);
 await mobile.screenshot({ path: "shots/mobile-home.png", fullPage: true });
+// Zeilen der Werte: nichts darf abgeschnitten oder überlappt sein (Kennzeichen, Kurs, Tagesänderung)
+for (const route of ["/", "/watchlist"]) {
+  if (route !== "/") { await mobile.goto(`${base}${route}`); await mobile.waitForTimeout(6000); }
+  const clipped = await mobile.evaluate(() => {
+    const bad = [];
+    document.querySelectorAll(".asset-row .asset-link").forEach((row) => {
+      const box = row.getBoundingClientRect();
+      const nums = row.querySelector(".asset-nums")?.getBoundingClientRect();
+      row.querySelectorAll(".asset-meta > *, .asset-name, .asset-nums > *").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width) return;
+        const cut = r.right > box.right + 1 || r.left < box.left - 1;
+        const overlap = nums && !el.closest(".asset-nums") && r.right > nums.left + 1 && r.bottom > nums.top && r.top < nums.bottom;
+        if ((cut || overlap) && !el.classList.contains("asset-ticker")) bad.push(`${row.textContent.slice(0, 40)} → ${el.className || el.tagName}`);
+      });
+    });
+    return bad;
+  });
+  console.log("mobile rows", route, clipped.length ? clipped : "ok");
+  if (clipped.length) errors.push(`mobile ${route}: abgeschnitten ${clipped.slice(0, 3).join(" | ")}`);
+}
 const mNews = mobile.locator(".news-grid");
 if (await mNews.count()) { await mNews.scrollIntoViewIfNeeded(); await mobile.screenshot({ path: "shots/mobile-news.png" }); }
 

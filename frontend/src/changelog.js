@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: "2.5.1",
+    date: "29.12.2026",
+    title: "Listen auf dem Handy vollständig lesbar",
+    items: [
+      "In den Zeilen der Werte wurden auf schmalen Bildschirmen Kennzeichen abgeschnitten, etwa die Einschätzung des Modells oder das Kürzel. Jetzt rutschen sie bei Platzmangel in eine zweite Zeile statt zu verschwinden.",
+      "Etwas kompaktere Abstände und Kennzeichen auf dem Handy.",
+    ],
+  },
+  {
     version: "2.5.0",
     date: "09.12.2026",
     title: "Kaufsignale bei Rücksetzern statt am Hoch",
