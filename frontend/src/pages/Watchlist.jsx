@@ -133,8 +133,8 @@ export default function Watchlist() {
               // Hier steht immer der Kurs – dein Vermögen im Wert siehst du auf seiner Seite (oder im Depot)
               const nums = priceNums(r.price, r.change_pct, r.currency);
               const meta = h?.shares
-                ? <><span className="held-mark" title="Im Depot"><Icon name="briefcase" /></span>{displayTicker(r)}</>
-                : <>{displayTicker(r)}{mode === "pro" && r.rsi != null ? ` · RSI ${num(r.rsi, 0)}` : ""}</>;
+                ? <><span className="held-mark" title="Im Depot"><Icon name="briefcase" /></span><span className="asset-ticker">{displayTicker(r)}</span></>
+                : <><span className="asset-ticker">{displayTicker(r)}</span>{mode === "pro" && r.rsi != null ? ` · RSI ${num(r.rsi, 0)}` : ""}</>;
               const hint = h?.shares ? actionHint(h.advice)
                 : r.action === "Kaufen prüfen" ? { level: "good", text: "Signale sprechen für einen Einstieg" }
                 : filter === "chance" || mode === "pro" ? (r.entry ? { level: "info", text: r.entry } : null) : null;

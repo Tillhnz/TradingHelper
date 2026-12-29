@@ -155,7 +155,7 @@ function Rows({ rows, quotes, limit, withHints = false }) {
         const q = quotes[r.symbol];
         const live = q && q.currency === r.currency ? q : null;
         const nums = priceNums(live ? live.price : r.price, live?.change_pct ?? r.change_pct, r.currency);
-        const meta = <>{r.holding && <span className="held-mark" title="Im Depot"><Icon name="briefcase" /></span>}{displayTicker(r)}
+        const meta = <>{r.holding && <span className="held-mark" title="Im Depot"><Icon name="briefcase" /></span>}<span className="asset-ticker">{displayTicker(r)}</span>
           {r.model && r.model.weight > 0 && <span className={`model-chip ${ACTION_UI[r.model.action]?.tone || ""}`} title="Einschätzung des Modells"><Icon name="brain" />{ACTION_UI[r.model.action]?.short}</span>}</>;
         return (
           <AssetRow key={r.symbol} symbol={r.symbol} name={displayName(r)} meta={meta} action={r.action} held={!!r.holding}
