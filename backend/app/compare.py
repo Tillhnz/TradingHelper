@@ -21,7 +21,6 @@ import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-import numpy as np
 import pandas as pd
 
 from . import fundamentals, gettex, market, marketstore

@@ -255,10 +255,14 @@ for (const [w, h, tag] of [[1366, 768, "laptop"], [1024, 768, "tablet"]]) {
   await pg.waitForTimeout(9000);
   await pg.screenshot({ path: `shots/${tag}-stock.png` });
   if (tag === "laptop") {
-    await pg.goto(`${base}/vergleich?w=IE00B4L5Y983.GTX,IE00B5BMR087.GTX,AAPL&z=3y`);
-    await pg.locator(".cmp-table").first().waitFor({ timeout: 90000 }).catch(() => {});
-    await pg.waitForTimeout(1500);
-    await pg.screenshot({ path: "shots/laptop-vergleich.png", fullPage: true });
+    const pv = await browser.newPage({ viewport: { width: w, height: h } });
+    await pv.goto(`${base}/login`);
+    await pv.evaluate(([t, v]) => { localStorage.setItem("tradehelper_token", t); localStorage.setItem("tradehelper_seen_version", v); }, [token, seenVersion]);
+    await pv.goto(`${base}/vergleich?w=IE00B4L5Y983.GTX,IE00B5BMR087.GTX,AAPL&z=3y`);
+    await pv.locator(".cmp-table").first().waitFor({ timeout: 90000 }).catch(() => {});
+    await pv.waitForTimeout(1500);
+    await pv.screenshot({ path: "shots/laptop-vergleich.png", fullPage: true });
+    await pv.close();
   }
   const boPanel = pg.locator(".panel.breakout");
   if (await boPanel.count()) await boPanel.screenshot({ path: `shots/${tag}-breakout.png` });
