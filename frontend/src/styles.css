@@ -1808,3 +1808,52 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .chip-verdict.tone-sell, .tone-text-sell { color: var(--signal); }
 .chip-verdict.tone-hold, .tone-text-hold { color: var(--amber); }
 @media (max-width: 640px) { .disc-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* Vergleich */
+.cmp-pick .chip-row { margin-top: 0; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding-right: 0.15rem; }
+.cmp-chip .icon-btn { width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; font-size: 0.8rem; }
+.cmp-add { border-top: 1px solid var(--line); padding-top: 0.8rem; margin-bottom: 0.8rem; }
+.cmp-controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.cmp-controls .seg { flex-wrap: wrap; }
+.sw { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 50%; margin-right: 0.45rem; vertical-align: middle; flex: none; }
+.cmp-table th, .cmp-table td { font-variant-numeric: tabular-nums; }
+.cmp-table thead th { vertical-align: bottom; max-width: 11rem; white-space: normal; line-height: 1.25; font-size: 0.82rem; }
+.cmp-table tbody th { font-weight: 500; text-align: left; white-space: nowrap; color: var(--chalk-2); }
+.cmp-table tbody th svg { margin-left: 0.3rem; opacity: 0.6; vertical-align: -0.1em; }
+.cmp-table tr.grp th { padding-top: 1rem; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); border-bottom: 1px solid var(--line); }
+.cmp-table td.best { font-weight: 700; }
+.cmp-table td.best::after { content: " ●"; font-size: 0.55em; color: var(--celeste); vertical-align: 0.3em; }
+.cmp-ter input { width: 4.5rem; padding: 0.15rem 0.35rem; text-align: right; }
+.cmp-plan { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: flex-end; margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.cmp-plan input[type="number"] { width: 7rem; }
+.cmp-plan p { flex-basis: 100%; margin: 0; }
+.cmp-avd { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0.8rem; }
+.cmp-card { border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem; background: var(--panel); display: flex; flex-direction: column; gap: 0.5rem; }
+.cmp-card header { display: flex; align-items: center; gap: 0.2rem; }
+.cmp-card header strong { flex: 1; line-height: 1.25; }
+.cmp-score { font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.cmp-score.good { color: var(--celeste); } .cmp-score.ok { color: var(--chalk); } .cmp-score.warn { color: var(--amber); } .cmp-score.bad { color: var(--signal); }
+.cmp-bar { height: 6px; border-radius: 999px; background: var(--ink-2); overflow: hidden; }
+.cmp-bar span { display: block; height: 100%; border-radius: 999px; background: var(--neutral); }
+.cmp-bar .good { background: var(--celeste); } .cmp-bar .warn { background: var(--amber); } .cmp-bar .bad { background: var(--signal); }
+.cmp-verdict { margin: 0; font-weight: 600; }
+.cmp-card .an-insights li { padding: 0.5rem 0.65rem; }
+.cmp-details summary { cursor: pointer; font-size: 0.85rem; color: var(--chalk-2); }
+.cmp-details p { margin: 0.4rem 0 0; color: var(--chalk-2); }
+.cmp-table thead th.num { white-space: normal; }
+.cmp-chip { max-width: 100%; }
+.cmp-chip > span, .cmp-chip { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .cmp-table { font-size: 0.78rem; }
+  .cmp-table thead th { font-size: 0.7rem; max-width: 6.5rem; min-width: 4.8rem; }
+  .cmp-table td, .cmp-table th { padding: 0.45rem 0.3rem; }
+  .cmp-table tbody th { white-space: normal; max-width: 6.8rem; min-width: 5.5rem; line-height: 1.2; }
+  .cmp-table tbody th svg { display: none; }
+  .cmp-table td.best::after { content: ""; }
+  .cmp-table td.best { color: inherit; }
+  .cmp-table tr.grp th { white-space: nowrap; }
+  .cmp-avd { grid-template-columns: 1fr; }
+  .cmp-controls .seg button { padding-left: 0.55rem; padding-right: 0.55rem; }
+}
+.cmp-table tbody th, .cmp-table thead th:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }

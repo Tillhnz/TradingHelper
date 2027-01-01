@@ -16,6 +16,8 @@ export default function CompareChart({ dates, series, mode = "index", currency =
       ...baseOptions(true, false),
       height,
       rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.08, bottom: 0.05 } },
+      // viele Tage auf schmalem Bildschirm: Abstand je Tag darf sehr klein werden, sonst passt der Zeitraum nicht hinein
+      timeScale: { ...baseOptions(true, false).timeScale, minBarSpacing: 0.01 },
       localization: {
         locale: "de-DE",
         priceFormatter: (v) => (mode === "index" ? pct(v - 100, 1) : money(v, currency)),
@@ -35,13 +37,16 @@ export default function CompareChart({ dates, series, mode = "index", currency =
       made[0]?.[1].createPriceLine({ price: 100, color: C.neutral, lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });
     }
     chart.timeScale().fitContent();
+    // autoSize passt die Breite an, aber nicht den Ausschnitt – nach jeder Größenänderung wieder alles zeigen
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => chart.timeScale().fitContent()) : null;
+    ro?.observe(ref.current);
     chart.subscribeCrosshairMove((p) => {
       if (!p?.time || !p.seriesData) { setHover(null); return; }
       const vals = {};
       made.forEach(([s, line]) => { const d = p.seriesData.get(line); if (d) vals[s.id] = d.value; });
       setHover({ time: p.time, vals });
     });
-    return () => chart.remove();
+    return () => { ro?.disconnect(); chart.remove(); };
   }, [dates, series, mode, currency, height]);
 
   const last = (s) => [...s.values].reverse().find((v) => v != null);

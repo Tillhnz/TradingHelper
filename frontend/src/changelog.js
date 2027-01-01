@@ -3,6 +3,18 @@
 
 export const CHANGELOG = [
   {
+    version: "2.6.0",
+    date: "01.01.2027",
+    title: "Neue Seite: Vergleich – auch fürs Altersvorsorgedepot",
+    items: [
+      "Bis zu sechs Aktien und ETFs in einer Grafik vergleichen, über 1, 2, 3, 5 oder 10 Jahre (im Menü unter „Vergleich“).",
+      "Drei Rechenweisen: mit wieder angelegten Ausschüttungen, nur Kurs oder vor laufenden Kosten. So siehst du, was Ausschüttungen gebracht und was die TER gekostet hat.",
+      "Kennzahlen nebeneinander: Rendite gesamt und pro Jahr, Schwankung, größter Verlust, Erholungszeit, Rendite je Risiko, TER, Fondsvolumen, Ausschüttungsrendite, Jahresrenditen und wie ähnlich die Werte verlaufen.",
+      "Sparplan-Rechner mit der Grundzulage des Altersvorsorgedepots (50 % auf die ersten 360 €, 25 % bis 1.800 € im Jahr): Endwert, Eigenanteil, Zulage, Rendite und bezahlte TER in Euro.",
+      "Einschätzung fürs Altersvorsorgedepot mit Warnungen, etwa bei Einzelaktien, Themen- oder Länderfokus, Klumpen in wenigen Positionen, hohen Kosten, kleinen Fonds oder fast gleichen ETFs.",
+    ],
+  },
+  {
     version: "2.5.1",
     date: "29.12.2026",
     title: "Listen auf dem Handy vollständig lesbar",

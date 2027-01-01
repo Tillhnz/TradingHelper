@@ -237,6 +237,14 @@ for (const route of ["/", "/watchlist"]) {
 const mNews = mobile.locator(".news-grid");
 if (await mNews.count()) { await mNews.scrollIntoViewIfNeeded(); await mobile.screenshot({ path: "shots/mobile-news.png" }); }
 
+// Vergleich (Handy): Welt-ETF gegen S&P 500 und Apple
+await mobile.goto(`${base}/vergleich?w=IE00B4L5Y983.GTX,IE00B5BMR087.GTX,AAPL&z=3y`);
+await mobile.locator(".cmp-table").first().waitFor({ timeout: 90000 }).catch(() => console.log("Vergleich: keine Tabelle"));
+await mobile.waitForTimeout(1500);
+await mobile.screenshot({ path: "shots/mobile-vergleich.png", fullPage: true });
+console.log("Vergleich Karten", await mobile.locator(".cmp-card").count(), "Warnungen", await mobile.locator(".cmp-card li").count());
+if (!(await mobile.locator(".cmp-card").count())) errors.push("Vergleich: keine Einschätzung fürs AVD");
+
 // Laptop (1366×768) und Tablet (1024×768)
 for (const [w, h, tag] of [[1366, 768, "laptop"], [1024, 768, "tablet"]]) {
   const pg = await browser.newPage({ viewport: { width: w, height: h } });
@@ -246,6 +254,16 @@ for (const [w, h, tag] of [[1366, 768, "laptop"], [1024, 768, "tablet"]]) {
   await pg.goto(`${base}/chart/IE00B4L5Y983.GTX`);
   await pg.waitForTimeout(9000);
   await pg.screenshot({ path: `shots/${tag}-stock.png` });
+  if (tag === "laptop") {
+    const pv = await browser.newPage({ viewport: { width: w, height: h } });
+    await pv.goto(`${base}/login`);
+    await pv.evaluate(([t, v]) => { localStorage.setItem("tradehelper_token", t); localStorage.setItem("tradehelper_seen_version", v); }, [token, seenVersion]);
+    await pv.goto(`${base}/vergleich?w=IE00B4L5Y983.GTX,IE00B5BMR087.GTX,AAPL&z=3y`);
+    await pv.locator(".cmp-table").first().waitFor({ timeout: 90000 }).catch(() => {});
+    await pv.waitForTimeout(1500);
+    await pv.screenshot({ path: "shots/laptop-vergleich.png", fullPage: true });
+    await pv.close();
+  }
   const boPanel = pg.locator(".panel.breakout");
   if (await boPanel.count()) await boPanel.screenshot({ path: `shots/${tag}-breakout.png` });
   else console.log("no breakout panel for", tag);
