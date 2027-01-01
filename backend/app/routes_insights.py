@@ -8,7 +8,7 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import analysis, brain, discover, drivers, macro, market, marketstore, social
+from . import analysis, brain, compare, discover, drivers, macro, market, marketstore, social
 from .config import Settings
 from .config import settings as base_settings
 from .deps import auth, get_storage, require_admin, user_cfg, user_storage
@@ -88,6 +88,30 @@ def discover_view(budget: float = 3.0, refresh: bool = False, st: Storage = Depe
     out = discover.get(budget=max(0.2, min(budget, 8)), force=refresh)
     mine = {w["symbol"].upper() for w in st.watchlist()}
     return {**out, "items": [{**i, "watched": i["symbol"].upper() in mine} for i in out.get("items", [])]}
+
+
+_COMPARE: dict[tuple, tuple[float, dict]] = {}
+
+
+@router.get("/api/compare")
+def compare_assets(symbols: str = "", period: str = "3y", monthly: float = 150.0, subsidy: bool = True):
+    """Aktien und ETFs vergleichen (Rendite mit/ohne Ausschüttungen, vor/nach Kosten, Risiko, Sparplan, Warnungen)."""
+    syms = [s.strip().upper() for s in symbols.split(",") if s.strip()][: compare.MAX_SYMBOLS]
+    monthly = max(0.0, min(monthly, 100000.0))
+    key = (tuple(syms), period, round(monthly, 2), subsidy)
+    hit = _COMPARE.get(key)
+    if hit and time.time() - hit[0] < 1800:
+        return hit[1]
+    try:
+        out = compare.compare(syms, period, monthly, subsidy)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Vergleich")
+        raise HTTPException(502, f"Vergleich nicht möglich: {exc}") from exc
+    if out.get("items"):
+        if len(_COMPARE) > 50:
+            _COMPARE.clear()
+        _COMPARE[key] = (time.time(), out)
+    return out
 
 
 @router.get("/api/why/{symbol}")
