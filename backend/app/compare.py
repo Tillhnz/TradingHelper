@@ -165,10 +165,12 @@ def savings_plan(s: pd.Series, monthly: float, ter_pct: float | None = None, sub
         if day in buy_days:
             curve.append({"date": day.strftime("%Y-%m-%d"), "value": round(units * price, 2), "own": round(own, 2)})
     end = units * s.iloc[-1]
-    flows.append((s.index[-1], end))
-    irr = xirr(flows)
-    return {"end": round(end, 2), "own": round(own, 2), "subsidy": round(zul, 2), "gain": round(end - own, 2),
-            "irr_pct": _r(irr * 100) if irr is not None else None, "ter_cost": round(cost, 2), "curve": curve,
+    irr = xirr(flows + [(s.index[-1], end)])
+    # Rendite des Fonds selbst: Zulage zählt als eigene Einzahlung (sonst treibt die Zulage den IZF hoch)
+    market = xirr([(d, v * (1 + zul_rate)) for d, v in flows] + [(s.index[-1], end)]) if zul_rate else irr
+    return {"end": round(float(end), 2), "own": round(own, 2), "subsidy": round(zul, 2), "gain": round(float(end - own), 2),
+            "irr_pct": _r(irr * 100) if irr is not None else None,
+            "irr_market_pct": _r(market * 100) if market is not None else None, "ter_cost": round(float(cost), 2), "curve": curve,
             "months": len(buy_days)}
 
 

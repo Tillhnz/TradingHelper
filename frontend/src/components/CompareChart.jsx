@@ -35,13 +35,16 @@ export default function CompareChart({ dates, series, mode = "index", currency =
       made[0]?.[1].createPriceLine({ price: 100, color: C.neutral, lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });
     }
     chart.timeScale().fitContent();
+    // autoSize passt die Breite an, aber nicht den Ausschnitt – nach jeder Größenänderung wieder alles zeigen
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => chart.timeScale().fitContent()) : null;
+    ro?.observe(ref.current);
     chart.subscribeCrosshairMove((p) => {
       if (!p?.time || !p.seriesData) { setHover(null); return; }
       const vals = {};
       made.forEach(([s, line]) => { const d = p.seriesData.get(line); if (d) vals[s.id] = d.value; });
       setHover({ time: p.time, vals });
     });
-    return () => chart.remove();
+    return () => { ro?.disconnect(); chart.remove(); };
   }, [dates, series, mode, currency, height]);
 
   const last = (s) => [...s.values].reverse().find((v) => v != null);

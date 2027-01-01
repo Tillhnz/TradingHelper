@@ -1841,9 +1841,19 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .cmp-card .an-insights li { padding: 0.5rem 0.65rem; }
 .cmp-details summary { cursor: pointer; font-size: 0.85rem; color: var(--chalk-2); }
 .cmp-details p { margin: 0.4rem 0 0; color: var(--chalk-2); }
+.cmp-table thead th.num { white-space: normal; }
+.cmp-chip { max-width: 100%; }
+.cmp-chip > span, .cmp-chip { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
-  .cmp-table thead th { font-size: 0.74rem; max-width: 7rem; }
-  .cmp-table td, .cmp-table th { padding-left: 0.35rem; padding-right: 0.35rem; }
+  .cmp-table { font-size: 0.78rem; }
+  .cmp-table thead th { font-size: 0.7rem; max-width: 6.5rem; min-width: 4.8rem; }
+  .cmp-table td, .cmp-table th { padding: 0.45rem 0.3rem; }
+  .cmp-table tbody th { white-space: normal; max-width: 6.8rem; min-width: 5.5rem; line-height: 1.2; }
+  .cmp-table tbody th svg { display: none; }
+  .cmp-table td.best::after { content: ""; }
+  .cmp-table td.best { color: inherit; }
+  .cmp-table tr.grp th { white-space: nowrap; }
   .cmp-avd { grid-template-columns: 1fr; }
+  .cmp-controls .seg button { padding-left: 0.55rem; padding-right: 0.55rem; }
 }
 .cmp-table tbody th, .cmp-table thead th:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }

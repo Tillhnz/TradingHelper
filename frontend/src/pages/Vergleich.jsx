@@ -25,6 +25,15 @@ const POPULAR = [
 const KEY = "tradehelper_compare";
 const LVL = { bad: "alert", warn: "alert", info: "info", good: "check" };
 const color = (i) => SERIES[i % SERIES.length];
+const eur0 = (v) => (v == null ? "–" : `${num(v, 0)} €`);
+/* „iShares Core MSCI World UCITS ETF USD (Acc)“ → „iShares Core MSCI World“ */
+export function shortName(n) {
+  if (!n) return n;
+  const s = n.replace(/\b(UCITS|ETF|Fund|Inc\.?|SE|AG|plc|N\.?V\.?)\b/gi, " ").replace(/\((acc|dist|d|c)\)/gi, " ")
+    .replace(/\b(USD|EUR|GBP)\b/g, " ").replace(/\b(Acc|Dist|Accumulating|Distributing|Accumulation)\b/gi, " ")
+    .replace(/\b[0-9][CD]\b/g, " ").replace(/\(\s*\)/g, " ").replace(/\s+[.,]/g, "").replace(/\s*[-–,]\s*$/, "").replace(/\s+/g, " ").trim().replace(/[\s,–-]+$/, "");
+  return s.length >= 3 ? s : n;
+}
 
 function load() {
   try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; }
@@ -86,7 +95,7 @@ export default function Vergleich() {
 
   const items = useMemo(() => (data?.items || []).slice().sort((a, b) => symbols.indexOf(a.symbol) - symbols.indexOf(b.symbol)), [data, symbols]);
   const colorOf = (sym) => color(symbols.indexOf(sym));
-  const series = useMemo(() => items.map((i) => ({ id: i.symbol, label: i.name, color: colorOf(i.symbol), values: data.curves[view][i.symbol] || [] })),
+  const series = useMemo(() => items.map((i) => ({ id: i.symbol, label: shortName(i.name), color: colorOf(i.symbol), values: data.curves[view][i.symbol] || [] })),
     [items, data, view]);
 
   function add(r) {
@@ -96,7 +105,7 @@ export default function Vergleich() {
     setAdding(false);
   }
   const remove = (s) => setSymbols(symbols.filter((x) => x !== s));
-  const label = (s) => items.find((i) => i.symbol === s)?.name || names[s] || POPULAR.find(([p]) => p === s)?.[1] || s;
+  const label = (s) => shortName(items.find((i) => i.symbol === s)?.name || names[s] || POPULAR.find(([p]) => p === s)?.[1] || s);
   const m = (i) => i.metrics[view] || {};
   const plan = (i) => i.plan[view === "price" ? "price" : "total"] || {};
   const yearsAll = useMemo(() => [...new Set(items.flatMap((i) => Object.keys(i.yearly[view === "price" ? "price" : "total"] || {})))].sort(), [items, view]);
@@ -167,7 +176,7 @@ export default function Vergleich() {
             <div className="table-wrap">
               <table className="table cmp-table">
                 <thead>
-                  <tr><th />{items.map((i) => <th key={i.symbol} className="num"><i className="sw" style={{ background: colorOf(i.symbol) }} /><Link to={`/chart/${encodeURIComponent(i.symbol)}`}>{i.name}</Link></th>)}</tr>
+                  <tr><th />{items.map((i) => <th key={i.symbol} className="num" title={i.name}><i className="sw" style={{ background: colorOf(i.symbol) }} /><Link to={`/chart/${encodeURIComponent(i.symbol)}`}>{shortName(i.name)}</Link></th>)}</tr>
                 </thead>
                 <tbody>
                   <tr className="grp"><th colSpan={items.length + 1}>Rendite</th></tr>
@@ -186,8 +195,8 @@ export default function Vergleich() {
                   <Row label="Positive Monate" items={items} get={(i) => m(i).pos_months_pct} fmt={(v) => (v == null ? "–" : `${num(v, 0)} %`)} best="max" />
                   <Row label="Schlechtester Monat" items={items} get={(i) => m(i).worst_month_pct} fmt={(v) => pct(v, 1)} cls={tone} best="max" />
                   <tr className="grp"><th colSpan={items.length + 1}>Produkt</th></tr>
-                  <Row label="Laufende Kosten (TER)" hint="Kosten pro Jahr laut Anbieter. Fehlt sie, kannst du sie hier eintragen (steht im Factsheet)." items={items} get={(i) => i.ter} best="min"
-                    fmt={(v, i) => (i.kind === "stock" ? "keine" : (v == null || i.ter_source === "eigene Angabe") ? (
+                  <Row label="Laufende Kosten (TER)" hint="Kosten pro Jahr laut Anbieter. Fehlt sie, kannst du sie hier eintragen (steht im Factsheet)." items={items} get={(i) => (i.kind === "stock" ? null : i.ter)} best="min"
+                    fmt={(v, i) => (i.kind === "stock" ? "keine (Aktie)" : (v == null || i.ter_source === "eigene Angabe") ? (
                       <span className="cmp-ter"><input type="number" min="0" max="5" step="0.01" placeholder="?" aria-label={`TER von ${i.name} in Prozent`}
                         value={terOv[i.symbol] ?? ""} onChange={(e) => setTerOv({ ...terOv, [i.symbol]: e.target.value })} /> %</span>
                     ) : <span title={i.ter_source ? `Quelle: ${i.ter_source}` : ""}>{num(v, 2)} %</span>)} />
@@ -197,12 +206,13 @@ export default function Vergleich() {
                   <Row label="Aufgelegt" items={items} get={(i) => i.fund?.figures?.inception} fmt={(v) => (v ? new Date(v).getFullYear() : "–")} />
                   <Row label="Nachbildung" items={items} get={(i) => i.fund?.figures?.replication} />
                   <tr className="grp"><th colSpan={items.length + 1}>Sparplan: {money(Number(monthly) || 0, "EUR")} im Monat{subsidy ? " + AVD-Zulage" : ""}</th></tr>
-                  <Row label="Endwert" items={items} get={(i) => plan(i).end} fmt={(v) => money(v, "EUR")} best="max" />
-                  <Row label="Selbst eingezahlt" items={items} get={(i) => plan(i).own} fmt={(v) => money(v, "EUR")} />
-                  {subsidy && <Row label="Zulage vom Staat" items={items} get={(i) => plan(i).subsidy} fmt={(v) => money(v, "EUR")} />}
-                  <Row label="Gewinn auf Eigenanteil" items={items} get={(i) => plan(i).gain} fmt={(v) => money(v, "EUR")} cls={tone} best="max" />
-                  <Row label="Rendite p. a. (IZF)" hint="Interner Zinsfuß auf deine eigenen Einzahlungen – mit Zulage entsprechend höher" items={items} get={(i) => plan(i).irr_pct} fmt={(v) => pct(v, 1)} cls={tone} best="max" />
-                  <Row label="Davon TER bezahlt" hint="Grob: laufende Kosten in Euro, die der Fonds im Zeitraum aus deinem Sparplan entnommen hat" items={items} get={(i) => (i.ter ? plan(i).ter_cost : null)} fmt={(v) => money(v, "EUR")} best="min" />
+                  <Row label="Endwert" items={items} get={(i) => plan(i).end} fmt={eur0} best="max" />
+                  <Row label="Selbst eingezahlt" items={items} get={(i) => plan(i).own} fmt={eur0} />
+                  {subsidy && <Row label="Zulage vom Staat" items={items} get={(i) => plan(i).subsidy} fmt={eur0} />}
+                  <Row label="Gewinn auf Eigenanteil" items={items} get={(i) => plan(i).gain} fmt={eur0} cls={tone} best="max" />
+                  <Row label="Rendite p. a." hint="Interner Zinsfuß des Sparplans – was der Wert selbst erwirtschaftet hat (Zulage zählt wie eine Einzahlung)" items={items} get={(i) => plan(i).irr_market_pct} fmt={(v) => pct(v, 1)} cls={tone} best="max" />
+                  {subsidy && <Row label="… auf dein eigenes Geld" hint="Interner Zinsfuß nur auf deine eigenen Einzahlungen – die Zulage wirkt wie ein Sofort-Gewinn, deshalb deutlich höher, vor allem bei kurzen Zeiträumen" items={items} get={(i) => plan(i).irr_pct} fmt={(v) => pct(v, 1)} cls={tone} best="max" />}
+                  <Row label="Davon TER bezahlt" hint="Grob: laufende Kosten in Euro, die der Fonds im Zeitraum aus deinem Sparplan entnommen hat" items={items} get={(i) => (i.ter ? plan(i).ter_cost : null)} fmt={eur0} best="min" />
                 </tbody>
               </table>
             </div>
@@ -232,7 +242,7 @@ export default function Vergleich() {
                   <article key={r.symbol} className={`cmp-card ${lvl}`}>
                     <header>
                       <i className="sw" style={{ background: colorOf(r.symbol) }} />
-                      <strong>{it.name}</strong>
+                      <strong title={it.name}>{shortName(it.name)}</strong>
                       <span className={`cmp-score ${lvl}`} title="Eignung fürs Altersvorsorgedepot (0–100)">{r.score}</span>
                     </header>
                     <div className="cmp-bar"><span className={lvl} style={{ width: `${r.score}%` }} /></div>
@@ -265,7 +275,7 @@ export default function Vergleich() {
             <h2 className="section-title" style={{ marginTop: 0 }}>Jahr für Jahr</h2>
             <div className="table-wrap">
               <table className="table cmp-table">
-                <thead><tr><th>Jahr</th>{items.map((i) => <th key={i.symbol} className="num"><i className="sw" style={{ background: colorOf(i.symbol) }} />{i.name}</th>)}</tr></thead>
+                <thead><tr><th>Jahr</th>{items.map((i) => <th key={i.symbol} className="num" title={i.name}><i className="sw" style={{ background: colorOf(i.symbol) }} />{shortName(i.name)}</th>)}</tr></thead>
                 <tbody>
                   {yearsAll.map((y, k) => (
                     <Row key={y} label={`${y}${k === 0 || k === yearsAll.length - 1 ? " (anteilig)" : ""}`} items={items}
@@ -280,11 +290,11 @@ export default function Vergleich() {
                 <p className="muted small" style={{ marginTop: 0 }}>Korrelation der Tagesrenditen: 1 = laufen völlig gleich, 0 = unabhängig. Unter 0,8 ergänzen sich zwei Werte spürbar.</p>
                 <div className="table-wrap">
                   <table className="table cmp-table cmp-corr">
-                    <thead><tr><th />{items.map((i) => <th key={i.symbol} className="num"><i className="sw" style={{ background: colorOf(i.symbol) }} />{i.name}</th>)}</tr></thead>
+                    <thead><tr><th />{items.map((i) => <th key={i.symbol} className="num" title={i.name}><i className="sw" style={{ background: colorOf(i.symbol) }} />{shortName(i.name)}</th>)}</tr></thead>
                     <tbody>
                       {items.map((a) => (
                         <tr key={a.symbol}>
-                          <th scope="row"><i className="sw" style={{ background: colorOf(a.symbol) }} />{a.name}</th>
+                          <th scope="row" title={a.name}><i className="sw" style={{ background: colorOf(a.symbol) }} />{shortName(a.name)}</th>
                           {items.map((b) => {
                             const c = data.correlation?.[a.symbol]?.[b.symbol];
                             return <td key={b.symbol} className="num" style={{ background: c != null && a !== b ? `rgba(var(--sky-rgb), ${Math.max(0, c) * 0.35})` : undefined }}>{a === b ? "–" : num(c, 2)}</td>;
