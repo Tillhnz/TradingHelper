@@ -7,7 +7,11 @@ marketstore.open_store(Path(tempfile.mkdtemp()) / "m.db")
 import yfinance as yf
 
 for isin in ["IE00B4L5Y983", "IE00B3RBWM25", "IE00BK5BQT80", "IE00B5BMR087", "DE000A0F5UF5", "IE00BM67HT60"]:
-    snap = gettex._get(f"/instruments/FUND/ISIN:{isin}/snapshot")
+    try:
+        snap = gettex._get(f"/instruments/FUND/ISIN:{isin}/snapshot")
+    except Exception as e:
+        print("onvista", e); snap = {}
+        gettex._STATE["cool_until"] = 0
     print("=====", isin, (snap.get("instrument") or {}).get("name"))
     print("keys:", sorted(snap.keys()))
     for k, v in snap.items():
