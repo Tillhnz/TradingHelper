@@ -16,6 +16,8 @@ export default function CompareChart({ dates, series, mode = "index", currency =
       ...baseOptions(true, false),
       height,
       rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.08, bottom: 0.05 } },
+      // viele Tage auf schmalem Bildschirm: Abstand je Tag darf sehr klein werden, sonst passt der Zeitraum nicht hinein
+      timeScale: { ...baseOptions(true, false).timeScale, minBarSpacing: 0.01 },
       localization: {
         locale: "de-DE",
         priceFormatter: (v) => (mode === "index" ? pct(v - 100, 1) : money(v, currency)),
