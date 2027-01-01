@@ -1,0 +1,25 @@
+name: Vergleich-Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tradehelper-2]
+    paths: ["backend/app/compare.py", "backend/app/fundamentals.py", ".github/scripts/compare_*.py", ".github/workflows/compare-check.yml"]
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Sonde (Datenfelder)
+        run: python .github/scripts/compare_probe.py
+        continue-on-error: true
+      - name: Vergleich mit echten Daten
+        run: test ! -f .github/scripts/compare_check.py || python .github/scripts/compare_check.py
