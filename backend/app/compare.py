@@ -37,6 +37,14 @@ CALC_VERSION = 1
 AVD_STEP1, AVD_STEP2 = 360.0, 1800.0
 AVD_COST_CAP = 1.0
 
+# Laufende Kosten beliebter ETFs (Anbieterangaben, Stand 2026) – falls weder onvista noch Yahoo eine TER liefern
+KNOWN_TER = {
+    "IE00B4L5Y983": 0.20, "IE00BK5BQT80": 0.19, "IE00B3RBWM25": 0.19, "IE00B6R52259": 0.20, "IE00B5BMR087": 0.07,
+    "IE00BKM4GZ66": 0.18, "LU0908500753": 0.07, "IE00BFY0GT14": 0.12, "LU1781541179": 0.12, "IE00B3XXRP09": 0.07,
+    "IE00BFMXXD54": 0.07, "IE0031442068": 0.07, "IE00B0M62Q58": 0.50, "IE00B1XNHC34": 0.65, "IE00BYX2JD69": 0.20,
+    "DE0005933931": 0.16, "IE00BKX55T58": 0.12, "IE00BK5BQV03": 0.12,
+}
+
 # Grobe Kenntnis gängiger Indizes, wenn onvista keine Länderaufteilung liefert (Stand 2026, gerundet, nur Hinweis)
 INDEX_HINTS = [
     (r"s&p ?500|nasdaq|dow jones|russell|\busa\b|\bu\.?s\.? ", {"usa": 100, "broad": False, "label": "nur USA"}),
@@ -276,6 +284,9 @@ def assess(item: dict, m: dict) -> tuple[list[dict], dict]:
         add("warn", f"Branchenfokus: {b['name']} {b['pct']:.0f} %", "Über ein Drittel in einer Branche – eine Schwächephase dieser "
             "Branche trifft den Fonds stark.", 8)
 
+    if ter is None and kind in ("etf", "theme"):
+        add("info", "Laufende Kosten unbekannt", "Keine Datenquelle liefert die TER dieses Fonds. Trag sie unter „Kennzahlen“ ein "
+            "(steht im Factsheet des Anbieters), dann fließt sie in Vergleich und Einschätzung ein.", 5)
     if ter is not None and kind in ("etf", "theme", "unknown"):
         if ter > AVD_COST_CAP:
             add("bad", f"Laufende Kosten {ter:.2f} % – über dem AVD-Kostendeckel", "Im Altersvorsorgedepot sind die Effektivkosten "
@@ -294,6 +305,8 @@ def assess(item: dict, m: dict) -> tuple[list[dict], dict]:
         elif vol >= 1e9:
             add("good", f"Großer Fonds ({vol / 1e9:.1f} Mrd. €)", "Groß und etabliert – Schließung unwahrscheinlich.", 0)
     inc = fig.get("inception")
+    if inc and item.get("first_price") and inc > item["first_price"]:
+        inc = None  # Yahoo meldet teils das Datum einer neuen Anteilsklasse – Kurse gibt es länger
     if inc:
         age = (pd.Timestamp.now() - pd.Timestamp(inc)).days / 365.25
         if age < 3:
@@ -314,25 +327,24 @@ def assess(item: dict, m: dict) -> tuple[list[dict], dict]:
 
 
 def pair_warnings(items: list[dict], corr: dict) -> list[dict]:
-    """Warnungen über mehrere Werte: fast dasselbe Produkt, doppelte Positionen."""
+    """Paare, die kaum zusätzliche Streuung bringen: fast gleicher Verlauf oder dieselben größten Positionen."""
     out = []
-    syms = [i["symbol"] for i in items]
-    names = {i["symbol"]: i["name"] for i in items}
-    for a_i, a in enumerate(syms):
-        for b in syms[a_i + 1:]:
-            c = (corr.get(a) or {}).get(b)
-            if c is not None and c >= 0.97:
-                out.append({"level": "info", "title": f"{names[a]} und {names[b]} verlaufen fast gleich (Korrelation {c:.2f})",
-                            "text": "Beide zusammen bringen kaum zusätzliche Streuung – entscheidend sind dann Kosten, "
-                                    "Fondsgröße und Ausschüttungsart."})
     hold = {i["symbol"]: {h["name"] for h in ((i.get("fund") or {}).get("holdings") or [])} for i in items}
-    for a_i, a in enumerate(syms):
-        for b in syms[a_i + 1:]:
-            both = hold[a] & hold[b]
-            if len(both) >= 4:
-                out.append({"level": "info", "title": f"Überschneidung: {len(both)} der größten Positionen gleich",
-                            "text": f"{names[a]} und {names[b]} halten beide u. a. {', '.join(sorted(both)[:4])}."})
-    return out
+    for a_i, a in enumerate(items):
+        for b in items[a_i + 1:]:
+            c = (corr.get(a["symbol"]) or {}).get(b["symbol"])
+            both = hold[a["symbol"]] & hold[b["symbol"]]
+            n = min(len(hold[a["symbol"]]), len(hold[b["symbol"]]))
+            why = []
+            if c is not None and c >= 0.95:
+                why.append(f"Korrelation {c:.2f}")
+            if n >= 5 and len(both) >= 0.7 * n:
+                why.append(f"{len(both)} von {n} größten Positionen gleich")
+            if why:
+                out.append({"level": "info", "title": f"{a['name']} und {b['name']} ähneln sich stark ({', '.join(why)})",
+                            "text": "Beide zusammen bringen kaum zusätzliche Streuung. Für das Altersvorsorgedepot reicht einer – "
+                                    "entscheidend sind dann Kosten, Fondsgröße und Ausschüttungsart."})
+    return out[:6]
 
 
 # ---------- Daten holen ----------
@@ -509,7 +521,8 @@ def _load(symbol: str, period: str) -> dict:
             "currency": info.get("currency")}
 
 
-def compare(symbols: list[str], period: str = "3y", monthly: float = 150.0, subsidy: bool = True) -> dict:
+def compare(symbols: list[str], period: str = "3y", monthly: float = 150.0, subsidy: bool = True,
+            ter_override: dict[str, float] | None = None) -> dict:
     period = period if period in PERIODS else "3y"
     symbols = [s.upper() for s in dict.fromkeys(symbols) if s][:MAX_SYMBOLS]
     if not symbols:
@@ -541,6 +554,12 @@ def compare(symbols: list[str], period: str = "3y", monthly: float = 150.0, subs
         fig = (x["fund"].get("figures") or {})
         kind = x["fund"].get("kind")
         ter = fig.get("ter") if kind == "fund" else (0.0 if kind == "stock" else None)
+        ter_source = "Fondsdaten" if ter is not None and kind == "fund" else None
+        isin = gettex.isin_of(x["symbol"]) if gettex.is_gettex(x["symbol"]) else None
+        if ter is None and kind == "fund" and isin in KNOWN_TER:
+            ter, ter_source = KNOWN_TER[isin], "Anbieterangabe"
+        if (ter_override or {}).get(x["symbol"]) is not None:
+            ter, ter_source = float(ter_override[x["symbol"]]), "eigene Angabe"
         divs = [(d, y) for d, y in x["divs"] if p.index[0] < d <= p.index[-1]]
         total = p * dividend_factors(p.index, divs)
         gross = total * gross_factor(p.index, ter)
@@ -551,6 +570,7 @@ def compare(symbols: list[str], period: str = "3y", monthly: float = 150.0, subs
         dist = fig.get("distribution")
         item = {
             "symbol": x["symbol"], "name": x["fund"].get("name") or x["name"], "yahoo": x["yahoo"], "ter": ter,
+            "ter_source": ter_source, "first_price": x["close"].index[0].strftime("%Y-%m-%d"),
             "kind": kind, "fund": {k: x["fund"].get(k) for k in ("figures", "holdings", "branches", "countries", "issuer", "type")},
             "metrics": m, "yearly": {k: yearly(v) for k, v in (("price", p), ("total", total))},
             "dividends": {"count": len(divs), "yield_12m_pct": _r(sum(last12) * 100), "distribution": dist,

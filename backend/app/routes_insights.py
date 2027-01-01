@@ -94,16 +94,24 @@ _COMPARE: dict[tuple, tuple[float, dict]] = {}
 
 
 @router.get("/api/compare")
-def compare_assets(symbols: str = "", period: str = "3y", monthly: float = 150.0, subsidy: bool = True):
+def compare_assets(symbols: str = "", period: str = "3y", monthly: float = 150.0, subsidy: bool = True, ter: str = ""):
     """Aktien und ETFs vergleichen (Rendite mit/ohne Ausschüttungen, vor/nach Kosten, Risiko, Sparplan, Warnungen)."""
     syms = [s.strip().upper() for s in symbols.split(",") if s.strip()][: compare.MAX_SYMBOLS]
     monthly = max(0.0, min(monthly, 100000.0))
-    key = (tuple(syms), period, round(monthly, 2), subsidy)
+    overrides = {}
+    for part in ter.split(","):
+        sym, _, val = part.partition(":")
+        try:
+            if sym.strip() and val.strip():
+                overrides[sym.strip().upper()] = max(0.0, min(float(val.replace("%", "").replace(",", ".")), 5.0))
+        except ValueError:
+            continue
+    key = (tuple(syms), period, round(monthly, 2), subsidy, tuple(sorted(overrides.items())))
     hit = _COMPARE.get(key)
     if hit and time.time() - hit[0] < 1800:
         return hit[1]
     try:
-        out = compare.compare(syms, period, monthly, subsidy)
+        out = compare.compare(syms, period, monthly, subsidy, overrides)
     except Exception as exc:  # noqa: BLE001
         log.exception("Vergleich")
         raise HTTPException(502, f"Vergleich nicht möglich: {exc}") from exc
